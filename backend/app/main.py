@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import admin, ai_models, games, players, scenarios
 from app.core.db import init_db
@@ -31,6 +32,14 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan, debug=True, title="RPG AI Game API", version="0.0.1")
 
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 app.include_router(admin.router, prefix="/v1", tags=["admin"])
 app.include_router(ai_models.router, prefix="/v1", tags=["aimodels"])

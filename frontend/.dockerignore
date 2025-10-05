@@ -1,0 +1,12 @@
+# frontend/.dockerignore
+node_modules
+dist
+.git
+.gitignore
+Dockerfile
+Dockerfile.dev
+Dockerfile.prod
+npm-debug.log
+.DS_Store
+.vscode
+.env

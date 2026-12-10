@@ -5,17 +5,18 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app import crud
 from app.core.db import get_session
-from app.models import Scenario, ScenarioSchema
+from app.models import Scenario, ScenarioResponse, ScenarioSchema
 
 router = APIRouter()
 
 
-@router.get("/scenarios/", response_model=list[Scenario])
+@router.get("/scenarios/", response_model=list[ScenarioResponse])
 async def get_scenarios(db: AsyncSession = Depends(get_session)):
-    return await crud.get_scenarios(db)
+    scenarios = await crud.get_scenarios(db)
+    return [ScenarioResponse.model_validate(s) for s in scenarios]
 
 
-@router.post("/scenario/", response_model=Scenario, status_code=201)
+@router.post("/scenario/", response_model=ScenarioResponse, status_code=201)
 async def create_scenario(
     scenario_data: ScenarioSchema, db: AsyncSession = Depends(get_session)
 ):
@@ -39,15 +40,17 @@ async def create_scenario(
     await crud.create_scenario(db, scenario)
     await crud.add_roles_to_scenario(db, scenario.id, scenario_data.roles)
 
-    return scenario
+    # Recharge le scénario avec ses rôles pour la réponse
+    created = await crud.get_scenario(db, scenario.id)
+    return ScenarioResponse.model_validate(created)
 
 
-@router.get("/scenario/{scenario_id}", response_model=Scenario)
+@router.get("/scenario/{scenario_id}", response_model=ScenarioResponse)
 async def get_scenario(scenario_id: UUID, db: AsyncSession = Depends(get_session)):
     scenario = await crud.get_scenario(db, scenario_id)
     if not scenario:
         raise HTTPException(status_code=404, detail="Scenario not found")
-    return scenario
+    return ScenarioResponse.model_validate(scenario)
 
 
 @router.delete("/scenario/{scenario_id}", status_code=204)

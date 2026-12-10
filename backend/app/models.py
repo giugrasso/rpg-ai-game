@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from enum import Enum
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator
 from sqlmodel import JSON, Column, Field, Relationship, SQLModel
 
 
@@ -132,6 +132,39 @@ class ScenarioSchema(BaseModel):
     max_players: int
     context: str
     roles: list[CharacterRoleSchema]
+
+
+class ScenarioRoleResponse(BaseModel):
+    """Rôle de personnage tel que renvoyé par l'API (avec son identifiant)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    scenario_id: UUID
+    name: str
+    stats: dict[str, int]
+    description: str | None = None
+
+
+class ScenarioResponse(BaseModel):
+    """Scénario tel que renvoyé par l'API.
+
+    Les modèles SQLModel (table=True) ne sérialisent que leurs colonnes :
+    la relation `roles` serait perdue avec response_model=Scenario. Ce
+    schéma Pydantic inclut explicitement les rôles, dont le frontend a
+    besoin pour la création de personnage.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    description: str
+    objectives: str
+    mode: GameMode
+    max_players: int
+    context: str
+    roles: list[ScenarioRoleResponse]
 
 
 class Option(BaseModel):

@@ -35,7 +35,8 @@ app = FastAPI(lifespan=lifespan, debug=True, title="RPG AI Game API", version="0
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    # 3000 : frontend (conteneur nginx) ; 5173 : serveur de dev Vite local
+    allow_origins=["http://localhost:3000", "http://localhost:5173"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

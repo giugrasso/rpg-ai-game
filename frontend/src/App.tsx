@@ -186,7 +186,7 @@ function App() {
     return (
       <Container className="mt-5 text-center">
         <h2>Bienvenue dans RPG AI Game</h2>
-        <p className="text-muted">
+        <p className="text-hint">
           Choisissez un scénario et un personnage pour commencer l&apos;aventure.
         </p>
 
@@ -333,14 +333,14 @@ function App() {
             </span>
           </div>
           <ProgressBar striped now={progressPercent} variant="success" style={{ height: '16px' }} />
-          <div className="form-text mt-1">
+          <div className="progress-hint mt-2">
             {lastDice && !lastDice.success ? (
-              <span className="text-warning">
+              <span className="progress-hint-warning">
                 ⚠ Dernier jet en échec : la progression ne bouge pas — trouve
                 un moyen de revenir sur le chemin.
               </span>
             ) : progressPercent >= 75 ? (
-              <span className="text-success">
+              <span className="progress-hint-success">
                 Les joueurs approchent de l&apos;objectif…
               </span>
             ) : (

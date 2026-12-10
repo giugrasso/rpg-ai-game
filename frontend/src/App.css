@@ -450,6 +450,54 @@ body {
   font-size: 1.05rem;
 }
 
+/* Gain de progression affiché après un jet réussi */
+.dice-gain {
+  color: var(--dnd-green-light);
+  font-weight: bold;
+}
+
+/* === Textes d'information : lisibles sur le fond sombre ===
+   Les classes Bootstrap (form-text, text-muted, text-success…) sont
+   grisées ou trop sombres sur ce thème ; on les remplace. */
+.text-hint {
+  color: var(--dnd-light);
+  font-size: 1rem;
+}
+
+.progress-hint {
+  color: var(--dnd-light);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.progress-hint-warning {
+  color: var(--dnd-red-light);
+  font-weight: bold;
+}
+
+.progress-hint-success {
+  color: var(--dnd-green-light);
+  font-weight: bold;
+}
+
+/* Journal de l'aventure (historique) */
+.adventure-log-title {
+  color: var(--dnd-light);
+  font-weight: bold;
+}
+
+.log-time {
+  color: var(--dnd-light);
+  opacity: 0.75;
+  font-size: 0.85rem;
+}
+
+.log-text {
+  color: var(--dnd-parchment);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
 /* Hauteur réservée : le verdict n'efface pas le reste du modal */
 .dice-verdict {
   min-height: 1.6rem;

@@ -34,7 +34,7 @@ export function GameBoard({ game, history }: GameBoardProps) {
 
         {logEntries.length > 0 && (
           <>
-            <Card.Subtitle className="mb-2 text-muted">
+            <Card.Subtitle className="mb-2 adventure-log-title">
               Historique de l&apos;aventure
             </Card.Subtitle>
             <div style={{ maxHeight: '240px', overflowY: 'auto' }}>
@@ -47,13 +47,13 @@ export function GameBoard({ game, history }: GameBoardProps) {
                     >
                       {entry.action_role === 'assistant' ? 'Maître de jeu' : 'Joueur'}
                     </Badge>
-                    <span className="text-muted small">
+                    <span className="log-time">
                       {new Date(entry.timestamp).toLocaleTimeString()}
                     </span>
                   </div>
-                  <div className="small mt-1">
-                    {(entry.result.narration ?? '').slice(0, 180)}
-                    {(entry.result.narration ?? '').length > 180 ? '…' : ''}
+                  <div className="log-text mt-1">
+                    {(entry.result.narration ?? '').slice(0, 300)}
+                    {(entry.result.narration ?? '').length > 300 ? '…' : ''}
                   </div>
                 </div>
               ))}

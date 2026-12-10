@@ -2,6 +2,14 @@
 
 ```mermaid
 erDiagram
+    AIMODEL {
+        int id PK
+        string name
+        string model "override optionnel du modèle IA"
+        string system_prompt
+        datetime created_at
+    }
+
     SCENARIO {
         string id PK
         string name

@@ -17,6 +17,7 @@ import { GameApi } from './api/gameApi'
 import { ActionOptions } from './components/ActionOptions'
 import { DiceRollOverlay } from './components/DiceRollOverlay'
 import { GameBoard } from './components/GameBoard'
+import { GMWriting } from './components/GMWriting'
 import { PlayerStats } from './components/PlayerStats'
 import {
   DiceRoll,
@@ -43,6 +44,10 @@ function App() {
 
   const [initialLoading, setInitialLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  // Le maître de jeu (IA) est en train de rédiger sa narration : on affiche
+  // le scriptorium. Distinct de `busy`, qui couvre aussi la résolution du
+  // tour du joueur (avant le dé) et la création de la partie.
+  const [writing, setWriting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   // Fenêtre « Comment se joue la partie ? » (dynamique de progression).
@@ -131,12 +136,14 @@ function App() {
     if (!game) return
     try {
       setBusy(true)
+      setWriting(true)
       setError(null)
       await GameApi.playAiTurn(game.id)
       await refreshGameState(game.id)
     } catch (err) {
       setError('Le maître de jeu n’a pas pu jouer son tour : ' + errorMessage(err))
     } finally {
+      setWriting(false)
       setBusy(false)
     }
   }
@@ -154,12 +161,15 @@ function App() {
       await waitForDice()
       setDice(null)
 
+      // Le scriptorium prend le relais pendant que l'IA rédige la suite.
+      setWriting(true)
       await GameApi.playAiTurn(game.id)
       await refreshGameState(game.id)
     } catch (err) {
       setError('Erreur lors du tour : ' + errorMessage(err))
     } finally {
       setDice(null)
+      setWriting(false)
       setBusy(false)
     }
   }
@@ -386,6 +396,8 @@ function App() {
                   </Button>
                 </Alert>
               )
+            ) : writing ? (
+              <GMWriting label="Le maître de jeu écrit le récit" />
             ) : isPlayerTurn ? (
               currentOptions.length > 0 ? (
                 <ActionOptions
@@ -395,28 +407,14 @@ function App() {
                   disabled={busy}
                 />
               ) : (
-                <Button variant="primary" size="lg" onClick={playAiTurn} disabled={busy}>
-                  {busy ? (
-                    <>
-                      <Spinner as="span" animation="border" size="sm" role="status" aria-hidden="true" />
-                      {' '}Le maître de jeu joue...
-                    </>
-                  ) : (
-                    'Continuer l’aventure'
-                  )}
+                <Button variant="primary" size="lg" onClick={playAiTurn}>
+                  Continuer l’aventure
                 </Button>
               )
             ) : (
               <div className="d-grid gap-2 mt-3">
-                <Button variant="primary" size="lg" onClick={playAiTurn} disabled={busy}>
-                  {busy ? (
-                    <>
-                      <Spinner as="span" animation="border" size="sm" role="status" aria-hidden="true" />
-                      {' '}Le maître de jeu prépare la suite...
-                    </>
-                  ) : (
-                    '🎲 Jouer le tour du maître de jeu'
-                  )}
+                <Button variant="primary" size="lg" onClick={playAiTurn}>
+                  🎲 Jouer le tour du maître de jeu
                 </Button>
               </div>
             )}

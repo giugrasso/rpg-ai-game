@@ -1,151 +1,143 @@
-import { useState, useEffect } from 'react'
-import { Container, Row, Col, Spinner, Alert, Navbar, Nav, Button, Card } from 'react-bootstrap'
+import { useCallback, useEffect, useState } from 'react'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Col,
+  Container,
+  Form,
+  Navbar,
+  ProgressBar,
+  Row,
+  Spinner,
+} from 'react-bootstrap'
 import { GameApi } from './api/gameApi'
+import { ActionOptions } from './components/ActionOptions'
 import { GameBoard } from './components/GameBoard'
 import { PlayerStats } from './components/PlayerStats'
-import { ActionOptions } from './components/ActionOptions'
-import { GameState, AIResponse, Scenario, Player } from './types/gameTypes'
+import { Game, HistoryEntry, Player, Scenario } from './types/gameTypes'
 import './App.css'
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
 
 function App() {
   const [scenarios, setScenarios] = useState<Scenario[]>([])
-  const [gameState, setGameState] = useState<GameState | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [selectedOption, setSelectedOption] = useState<number | null>(null)
-  const [aiResponse, setAiResponse] = useState<AIResponse | null>(null)
-  const [currentAction, setCurrentAction] = useState("Observer les alentours pour évaluer la situation")
+  const [selectedScenarioId, setSelectedScenarioId] = useState<string>('')
+  const [selectedRoleName, setSelectedRoleName] = useState<string>('')
+  const [playerName, setPlayerName] = useState('Aventurier')
 
-  // Vérifier et créer le modèle Ollama au démarrage
+  const [game, setGame] = useState<Game | null>(null)
+  const [players, setPlayers] = useState<Player[]>([])
+  const [history, setHistory] = useState<HistoryEntry[]>([])
+
+  const [initialLoading, setInitialLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const scenario = scenarios.find((s) => s.id === selectedScenarioId) ?? null
+
+  // Charger les scénarios disponibles au démarrage
   useEffect(() => {
-    const initialize = async () => {
+    const init = async () => {
       try {
-        setLoading(true)
-        const { model_exists } = await GameApi.checkModel()
-        if (!model_exists) {
-          await GameApi.createModel()
+        setInitialLoading(true)
+        const list = await GameApi.getScenarios()
+        setScenarios(list)
+        if (list.length > 0) {
+          setSelectedScenarioId(list[0].id)
+          setSelectedRoleName(list[0].roles[0]?.name ?? '')
         }
-        await loadScenarios()
       } catch (err) {
-        setError("Erreur d'initialisation: " + (err instanceof Error ? err.message : String(err)))
+        setError('Impossible de charger les scénarios : ' + errorMessage(err))
       } finally {
-        setLoading(false)
+        setInitialLoading(false)
       }
     }
-    initialize()
+    init()
   }, [])
 
-  // Charger les scénarios disponibles
-  const loadScenarios = async () => {
-    try {
-      const scenarios = await GameApi.getScenarios()
-      setScenarios(scenarios)
-    } catch (err) {
-      setError("Impossible de charger les scénarios: " + (err instanceof Error ? err.message : String(err)))
-    }
-  }
+  // Recharger partie + joueurs + historique
+  const refreshGameState = useCallback(async (gameId: string) => {
+    const [g, ps, h] = await Promise.all([
+      GameApi.getGame(gameId),
+      GameApi.getPlayersByGame(gameId),
+      GameApi.getHistory(gameId),
+    ])
+    setGame(g)
+    setPlayers(ps)
+    setHistory(h)
+  }, [])
 
-  // Démarrer une nouvelle partie
-  const startExampleGame = async () => {
-    if (scenarios.length === 0) return
-
+  // Créer la partie, le joueur, tirer les initiales puis rafraîchir
+  const startGame = async () => {
+    if (!scenario) return
     try {
-      setLoading(true)
+      setBusy(true)
       setError(null)
 
-      // 1. Créer une partie
-      const newGame = await GameApi.createGame(scenarios[0].id)
-      setGameState(newGame)
+      const newGame = await GameApi.createGame(scenario.id)
+      const role =
+        scenario.roles.find((r) => r.name === selectedRoleName) ??
+        scenario.roles[0]
 
-      // 2. Ajouter un joueur
-      const player: Omit<Player, 'id'> = {
-        player_id: "player-1",
-        display_name: "Aventurier",
-        role: "Chasseur",
+      await GameApi.addPlayer(newGame.id, {
+        display_name: playerName.trim() || 'Aventurier',
+        role: role?.name ?? 'Aventurier',
+        stats: role?.stats ?? {},
         hp: 100,
         mp: 50,
-        stats: {
-          force: 18,
-          intelligence: 12,
-          charisme: 14,
-          courage: 16,
-          chance: 10
-        }
-      }
-
-      const updatedGame = await GameApi.joinGame(newGame.id, player)
-      setGameState(updatedGame)
-
-      // 3. Envoyer une action initiale
-      await sendAction()
-
+      })
+      await GameApi.rollInitiative(newGame.id)
+      await refreshGameState(newGame.id)
     } catch (err) {
-      setError("Erreur lors de la création de la partie: " + (err instanceof Error ? err.message : String(err)))
+      setError('Erreur lors de la création de la partie : ' + errorMessage(err))
     } finally {
-      setLoading(false)
+      setBusy(false)
     }
   }
 
-  // Envoyer une action au backend
-  const sendAction = async () => {
-    if (!gameState) return
-
+  // Jouer le tour du maître de jeu (IA)
+  const playAiTurn = async () => {
+    if (!game) return
     try {
-      setLoading(true)
+      setBusy(true)
       setError(null)
-      const player = gameState.players[0]
-
-      const response = await GameApi.sendAction(
-        gameState.id,
-        player.player_id,
-        currentAction
-      )
-
-      setAiResponse(response)
-      setSelectedOption(null)
-
+      await GameApi.playAiTurn(game.id)
+      await refreshGameState(game.id)
     } catch (err) {
-      setError("Erreur lors de l'envoi de l'action: " + (err instanceof Error ? err.message : String(err)))
+      setError('Le maître de jeu n’a pas pu jouer son tour : ' + errorMessage(err))
     } finally {
-      setLoading(false)
+      setBusy(false)
     }
   }
 
-  // Choisir une option
+  // Tour du joueur : exécuter l'option choisie puis enchaîner sur l'IA
   const chooseOption = async (optionId: number) => {
-    if (!gameState || !aiResponse) return
-
+    if (!game || busy) return
     try {
-      setLoading(true)
-      setSelectedOption(optionId)
-      const player = gameState.players[0]
-
-      const updatedGame = await GameApi.chooseOption(
-        gameState.id,
-        player.player_id,
-        optionId
-      )
-
-      setGameState(updatedGame)
-      setAiResponse(null)
-
-      // Préparer la prochaine action basée sur la dernière narration
-      if (updatedGame.history.length > 0) {
-        const lastAction = updatedGame.history[updatedGame.history.length - 1]
-        setCurrentAction(`[Suite] ${lastAction.action}`)
-      }
-
+      setBusy(true)
+      setError(null)
+      await GameApi.playPlayerTurn(game.id, optionId)
+      await GameApi.playAiTurn(game.id)
+      await refreshGameState(game.id)
     } catch (err) {
-      setError("Erreur lors du choix de l'option: " + (err instanceof Error ? err.message : String(err)))
+      setError('Erreur lors du tour : ' + errorMessage(err))
     } finally {
-      setLoading(false)
+      setBusy(false)
     }
   }
 
-  // Vérifier si le jeu est en attente d'une action
-  const isWaitingForAction = !aiResponse && gameState
+  const resetToMenu = () => {
+    setGame(null)
+    setPlayers([])
+    setHistory([])
+    setError(null)
+  }
 
-  if (loading) {
+  if (initialLoading) {
     return (
       <div className="d-flex justify-content-center align-items-center vh-100">
         <Spinner animation="border" role="status">
@@ -155,108 +147,204 @@ function App() {
     )
   }
 
-  if (error) {
-    return (
-      <Container className="mt-5">
-        <Alert variant="danger">{error}</Alert>
-        <Button variant="primary" onClick={startExampleGame} className="mt-3">
-          Réessayer
-        </Button>
-      </Container>
-    )
-  }
-
-  if (!gameState) {
+  // === Écran d'accueil : choix du scénario et du personnage ===
+  if (!game) {
     return (
       <Container className="mt-5 text-center">
         <h2>Bienvenue dans RPG AI Game</h2>
-        <p>Sélectionnez un scénario pour commencer</p>
-        <Button variant="primary" onClick={startExampleGame} size="lg">
-          Démarrer une partie d'exemple
-        </Button>
+        <p className="text-muted">
+          Choisissez un scénario et un personnage pour commencer l&apos;aventure.
+        </p>
+
+        {error && (
+          <Alert variant="danger" className="text-start mx-auto" style={{ maxWidth: 560 }}>
+            {error}
+          </Alert>
+        )}
+
+        {scenarios.length === 0 ? (
+          <Alert variant="warning" className="text-start mx-auto" style={{ maxWidth: 560 }}>
+            Aucun scénario disponible. Le backend en crée un au démarrage
+            (« L&apos;île des dinosaures ») : vérifiez que le backend tourne.
+          </Alert>
+        ) : (
+          <Card className="card-glow text-start mx-auto p-3" style={{ maxWidth: 560 }}>
+            <Form.Group className="mb-3" controlId="scenarioSelect">
+              <Form.Label>Scénario</Form.Label>
+              <Form.Select
+                value={selectedScenarioId}
+                onChange={(e) => {
+                  setSelectedScenarioId(e.target.value)
+                  const next = scenarios.find((s) => s.id === e.target.value)
+                  setSelectedRoleName(next?.roles[0]?.name ?? '')
+                }}
+              >
+                {scenarios.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.mode})
+                  </option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+
+            {scenario && (
+              <>
+                <Form.Group className="mb-3" controlId="roleSelect">
+                  <Form.Label>Personnage</Form.Label>
+                  <Form.Select
+                    value={selectedRoleName}
+                    onChange={(e) => setSelectedRoleName(e.target.value)}
+                  >
+                    {scenario.roles.map((r) => (
+                      <option key={r.id} value={r.name}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </Form.Select>
+                </Form.Group>
+
+                <Form.Group className="mb-3" controlId="playerName">
+                  <Form.Label>Nom du joueur</Form.Label>
+                  <Form.Control
+                    type="text"
+                    value={playerName}
+                    onChange={(e) => setPlayerName(e.target.value)}
+                    placeholder="Aventurier"
+                  />
+                </Form.Group>
+              </>
+            )}
+
+            <div className="d-grid mt-2">
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={startGame}
+                disabled={busy || !scenario}
+              >
+                {busy ? (
+                  <>
+                    <Spinner as="span" animation="border" size="sm" role="status" aria-hidden="true" />
+                    {' '}Début de la partie...
+                  </>
+                ) : (
+                  "Démarrer l'aventure"
+                )}
+              </Button>
+            </div>
+          </Card>
+        )}
       </Container>
     )
   }
 
-  const player = gameState.players[0]
-  const lastAction = gameState.history.length > 0
-    ? gameState.history[gameState.history.length - 1]
-    : null
+  // === Écran de jeu ===
+  const gameOver = !game.active
+  const currentPlayer =
+    players.find((p) => p.id === game.current_player_id) ?? null
+  const lastAssistant = [...history]
+    .reverse()
+    .find((h) => h.action_role === 'assistant')
+  const currentOptions = lastAssistant?.result.options ?? []
+  const isPlayerTurn = game.phase === 'PLAYER'
+  const progressPercent = Math.round(
+    (game.successed_turns / game.max_successed_turns) * 100
+  )
 
   return (
     <>
       <Navbar bg="dark" variant="dark" expand="lg">
         <Container>
           <Navbar.Brand>RPG AI Game</Navbar.Brand>
-          <Navbar.Toggle aria-controls="basic-navbar-nav" />
-          <Navbar.Collapse id="basic-navbar-nav">
-            <Nav className="me-auto">
-              <Nav.Link href="#">Partie en cours</Nav.Link>
-              <Nav.Link href="#">Historique</Nav.Link>
-            </Nav>
-          </Navbar.Collapse>
+          <div className="ms-auto d-flex align-items-center gap-2">
+            <Badge bg="secondary">{scenario?.name ?? 'Partie en cours'}</Badge>
+            <Button variant="outline-light" size="sm" onClick={resetToMenu}>
+              Nouvelle partie
+            </Button>
+          </div>
         </Container>
       </Navbar>
 
       <Container className="mt-4">
+        {/* Progression vers l'objectif */}
+        <div className="mb-4">
+          <div className="d-flex justify-content-between mb-1">
+            <span className="stat-name">Progression vers l&apos;objectif</span>
+            <span className="stat-value">
+              {game.successed_turns}/{game.max_successed_turns} ({progressPercent}%)
+            </span>
+          </div>
+          <ProgressBar striped now={progressPercent} variant="success" style={{ height: '16px' }} />
+        </div>
+
+        {error && (
+          <Alert variant="danger" dismissible onClose={() => setError(null)}>
+            {error}
+          </Alert>
+        )}
+
         <Row className="g-4">
-          {/* Zone de narration - MODIFICATION ICI */}
           <Col md={8}>
-            <GameBoard
-              gameState={gameState}
-              aiResponse={aiResponse ?? undefined}
-            />
+            <GameBoard game={game} history={history} />
 
-            {/* Options si une réponse AI est disponible */}
-            {aiResponse && (
-              <ActionOptions
-                options={aiResponse.options}
-                player={player}
-                onSelectOption={chooseOption}
-                selectedOption={selectedOption}
-              />
-            )}
-
-            {/* Bouton pour envoyer une action si nécessaire */}
-            {isWaitingForAction && (
-              <div className="d-grid gap-2 mt-3">
-                <Button
-                  variant="primary"
-                  size="lg"
-                  onClick={sendAction}
-                  disabled={loading}
-                >
-                  {loading ? (
+            {gameOver ? (
+              <Alert variant="success" className="mt-3">
+                <h5>🏁 Partie terminée !</h5>
+                <p className="mb-2">
+                  Les joueurs ont atteint l&apos;objectif du scénario.
+                </p>
+                <Button variant="outline-success" onClick={resetToMenu}>
+                  Retour au menu
+                </Button>
+              </Alert>
+            ) : isPlayerTurn ? (
+              currentOptions.length > 0 ? (
+                <ActionOptions
+                  options={currentOptions}
+                  player={currentPlayer ?? players[0]}
+                  onSelectOption={chooseOption}
+                  disabled={busy}
+                />
+              ) : (
+                <Button variant="primary" size="lg" onClick={playAiTurn} disabled={busy}>
+                  {busy ? (
                     <>
                       <Spinner as="span" animation="border" size="sm" role="status" aria-hidden="true" />
-                      {' '}Envoi en cours...
+                      {' '}Le maître de jeu joue...
                     </>
                   ) : (
-                    'Envoyer l\'action actuelle'
+                    'Continuer l’aventure'
+                  )}
+                </Button>
+              )
+            ) : (
+              <div className="d-grid gap-2 mt-3">
+                <Button variant="primary" size="lg" onClick={playAiTurn} disabled={busy}>
+                  {busy ? (
+                    <>
+                      <Spinner as="span" animation="border" size="sm" role="status" aria-hidden="true" />
+                      {' '}Le maître de jeu prépare la suite...
+                    </>
+                  ) : (
+                    '🎲 Jouer le tour du maître de jeu'
                   )}
                 </Button>
               </div>
             )}
           </Col>
 
-          {/* Stats du joueur */}
+          {/* Stats des joueurs */}
           <Col md={4}>
-            <PlayerStats player={player} />
-
-            {/* Informations sur l'action actuelle */}
-            {isWaitingForAction && (
-              <Card className="mt-3">
-                <Card.Header>Action actuelle</Card.Header>
-                <Card.Body>
-                  <Card.Text>{currentAction}</Card.Text>
-                  {lastAction && (
-                    <Card.Text className="mt-2 text-muted small">
-                      Dernière narration: {lastAction.ai_narration.substring(0, 100)}...
-                    </Card.Text>
-                  )}
-                </Card.Body>
-              </Card>
-            )}
+            {players.map((p) => (
+              <div key={p.id} className={p.id === currentPlayer?.id ? '' : 'mt-3'}>
+                {p.id === currentPlayer?.id && (
+                  <Badge bg="warning" text="dark" className="mb-2">
+                    Au tour de ce personnage
+                  </Badge>
+                )}
+                <PlayerStats player={p} />
+              </div>
+            ))}
           </Col>
         </Row>
       </Container>

@@ -1,4 +1,4 @@
-import { Card, ProgressBar } from 'react-bootstrap'
+import { Badge, Card, ProgressBar } from 'react-bootstrap'
 import { Player } from '../types/gameTypes'
 
 interface PlayerStatsProps {
@@ -8,11 +8,16 @@ interface PlayerStatsProps {
 export function PlayerStats({ player }: PlayerStatsProps) {
   return (
     <Card className="card-glow">
-      <Card.Header className="dnd-title">Votre personnage</Card.Header>
+      <Card.Header className="dnd-title">Personnage</Card.Header>
       <Card.Body>
         <div className="text-center mb-3">
           <h4 className="stat-value mb-1">{player.display_name}</h4>
           <div className="badge stat-badge fs-6">{player.role}</div>
+          {!player.alive && (
+            <div className="mt-2">
+              <Badge bg="danger">Hors de combat</Badge>
+            </div>
+          )}
         </div>
 
         <div className="stats-container mb-4">
@@ -42,13 +47,20 @@ export function PlayerStats({ player }: PlayerStatsProps) {
           </div>
         </div>
 
+        <div className="d-flex justify-content-between mb-3">
+          <span className="stat-name">Initiative</span>
+          <span className="stat-value">{player.initiative}</span>
+        </div>
+
         <Card className="stats-container">
           <Card.Header className="dnd-title">Statistiques</Card.Header>
           <Card.Body>
             <div className="stat-grid">
               {Object.entries(player.stats).map(([stat, value]) => (
                 <div key={stat} className="stat-item">
-                  <span className="stat-name">{stat.charAt(0).toUpperCase() + stat.slice(1)}</span>
+                  <span className="stat-name">
+                    {stat.charAt(0).toUpperCase() + stat.slice(1)}
+                  </span>
                   <span className="stat-value">{value}</span>
                 </div>
               ))}

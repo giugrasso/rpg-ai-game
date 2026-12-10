@@ -1,41 +1,31 @@
+// Types alignés sur les modèles SQLModel du backend (app/models.py).
+// Les relations (Game.players, Game.history_entries...) ne sont pas
+// sérialisées par l'API : joueurs et historique sont récupérés séparément.
+
+export type GamePhase = 'AI' | 'PLAYER'
+
+export type ChatRole = 'system' | 'user' | 'assistant'
+
 export interface Player {
   id: string
-  player_id: string
   display_name: string
   role: string
+  initiative: number
+  order: number
+  alive: boolean
+  stats: Record<string, number>
   hp: number
   mp: number
-  stats: Record<string, number>
-  position?: string
+  position: string
+  game_id: string
 }
 
-export interface Option {
-  id: number
-  description: string
-  success_rate: number
-  health_point_change: number
-  mana_point_change: number
-  related_stat: string
-}
-
-export interface GameState {
+export interface ScenarioRole {
   id: string
   scenario_id: string
-  players: Player[]
-  turn: number
-  history: Array<{
-    timestamp: string
-    actor: string
-    action: string
-    ai_narration: string
-    options?: Option[]
-    chosen_option?: number
-  }>
-}
-
-export interface AIResponse {
-  narration: string
-  options: Option[]
+  name: string
+  stats: Record<string, number>
+  description: string | null
 }
 
 export interface Scenario {
@@ -45,16 +35,50 @@ export interface Scenario {
   objectives: string
   mode: string
   max_players: number
-  roles: Record<string, {
-    name: string
-    stats: Record<string, number>
-    description: string
-  }>
   context: string
+  roles: ScenarioRole[]
 }
 
-export interface DiceRoll {
-  roll: number
+export interface Game {
+  id: string
+  scenario_id: string
+  actual_turn: number
+  successed_turns: number
+  max_successed_turns: number
+  active: boolean
+  current_player_id: string | null
+  phase: GamePhase
+  created_at: string
+  last_updated: string
+}
+
+export interface Option {
+  id: number
+  description: string
+  success_rate: number // 0.0 → 1.0
+  health_point_change: number // -1.0 → 1.0 (×100 points de vie côté backend)
+  mana_point_change: number // -1.0 → 1.0 (×100 points de mana côté backend)
+  related_stat: string
+}
+
+export interface HistoryEntry {
+  id: string
+  game_id: string
+  player_id: string | null
+  timestamp: string
+  action_role: ChatRole
   success: boolean
-  narration: string
+  result: {
+    narration?: string
+    options?: Option[]
+  }
+}
+
+// Corps de requête pour POST /v1/player (id/generés côté backend)
+export interface NewPlayer {
+  display_name: string
+  role: string
+  stats: Record<string, number>
+  hp: number
+  mp: number
 }

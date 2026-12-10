@@ -1,59 +1,64 @@
-import { Card, Badge } from 'react-bootstrap'
-import { GameState, AIResponse } from '../types/gameTypes'
+import { Badge, Card } from 'react-bootstrap'
+import { Game, HistoryEntry } from '../types/gameTypes'
 
 interface GameBoardProps {
-  gameState: GameState
-  aiResponse?: AIResponse | null
+  game: Game
+  history: HistoryEntry[]
 }
 
-export function GameBoard({ gameState, aiResponse }: GameBoardProps) {
-  const lastAction = gameState.history.length > 0
-    ? gameState.history[gameState.history.length - 1]
-    : null
+export function GameBoard({ game, history }: GameBoardProps) {
+  const assistantEntries = history.filter((h) => h.action_role === 'assistant')
+  const lastNarration =
+    assistantEntries.length > 0
+      ? assistantEntries[assistantEntries.length - 1].result.narration
+      : undefined
 
-  // Déterminer quelle narration afficher
-  const narrationToDisplay = aiResponse?.narration ||
-                            lastAction?.ai_narration ||
-                            "La partie va commencer..."
-
-  // Déterminer le type d'option pour le style
-  const getOptionType = (option: any) => {
-    if (!option) return 'neutral'
-    if (option.health_point_change < 0) return 'danger'
-    if (option.health_point_change > 0 || option.mana_point_change > 0) return 'success'
-    return 'neutral'
-  }
+  // Journal lisible : on exclut l'entrée initiale (prompt brut, player_id=null)
+  const logEntries = history.filter((h) => h.player_id !== null)
 
   return (
     <Card className="card-glow mb-4">
       <Card.Header>
         <div className="d-flex justify-content-between align-items-center">
-          <span className="stat-value">Tour {gameState.turn}</span>
-          {lastAction && (
-            <Badge bg="primary" className="ms-2 stat-badge">
-              {lastAction.action.substring(0, 30)}...
-            </Badge>
-          )}
+          <span className="stat-value">Tour {game.actual_turn}</span>
+          <Badge bg="primary" className="ms-2 stat-badge">
+            {game.phase === 'PLAYER' ? 'Au tour des joueurs' : 'Au tour du MJ'}
+          </Badge>
         </div>
       </Card.Header>
       <Card.Body>
         <Card.Title className="dnd-title">Narration</Card.Title>
         <div className="parchment-effect narration-text p-3 mb-3">
-          {narrationToDisplay}
+          {lastNarration || "La partie va commencer..."}
         </div>
 
-        {lastAction?.chosen_option && (
-          <div className="mt-3 pt-3 border-top border-secondary">
+        {logEntries.length > 0 && (
+          <>
             <Card.Subtitle className="mb-2 text-muted">
-              <strong>Dernière option choisie:</strong>
+              Historique de l&apos;aventure
             </Card.Subtitle>
-            <div className={`option-card option-${getOptionType(
-              lastAction.options?.find(opt => opt.id === lastAction.chosen_option)
-            )}`}>
-              {lastAction.options?.find(opt => opt.id === lastAction.chosen_option)?.description ||
-               "Aucune option sélectionnée"}
+            <div style={{ maxHeight: '240px', overflowY: 'auto' }}>
+              {logEntries.map((entry) => (
+                <div key={entry.id} className="mb-2 pb-2 border-bottom border-secondary">
+                  <div className="d-flex justify-content-between align-items-center">
+                    <Badge
+                      bg={entry.action_role === 'assistant' ? 'info' : 'secondary'}
+                      className="stat-badge"
+                    >
+                      {entry.action_role === 'assistant' ? 'Maître de jeu' : 'Joueur'}
+                    </Badge>
+                    <span className="text-muted small">
+                      {new Date(entry.timestamp).toLocaleTimeString()}
+                    </span>
+                  </div>
+                  <div className="small mt-1">
+                    {(entry.result.narration ?? '').slice(0, 180)}
+                    {(entry.result.narration ?? '').length > 180 ? '…' : ''}
+                  </div>
+                </div>
+              ))}
             </div>
-          </div>
+          </>
         )}
       </Card.Body>
     </Card>

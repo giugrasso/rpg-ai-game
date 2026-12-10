@@ -1,106 +1,97 @@
-import { GameState, AIResponse, Scenario, Player, DiceRoll } from '../types/gameTypes'
+import {
+  Game,
+  HistoryEntry,
+  NewPlayer,
+  Player,
+  Scenario,
+} from '../types/gameTypes'
 
-const API_BASE = '/api'
+// En dev, le proxy Vite (/api → backend :8000, préfixe retiré) et en prod,
+// nginx (location /api/ → backend:8000/) font le même strip : le frontend
+// appelle donc toujours /api/v1/...
+const API_BASE = '/api/v1'
 
-// Fonction utilitaire pour gérer les erreurs de réponse
-async function handleResponse(response: Response) {
+// Fonction utilitaire pour gérer les erreurs de réponse (FastAPI : {"detail": ...})
+async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}))
-    throw new Error(`Erreur ${response.status}: ${JSON.stringify(errorData)}`)
+    let detail = `Erreur ${response.status}`
+    try {
+      const data = await response.json()
+      if (data && data.detail) {
+        detail += ` : ${
+          typeof data.detail === 'string'
+            ? data.detail
+            : JSON.stringify(data.detail)
+        }`
+      }
+    } catch {
+      // corps non JSON, on garde le code HTTP
+    }
+    throw new Error(detail)
   }
+  return (await response.json()) as T
+}
 
-  const data = await response.json()
-
-  // Vérification minimale de la structure de la réponse
-  if (data.error) {
-    throw new Error(`Erreur API: ${data.error}`)
-  }
-
-  return data
+function post<T>(url: string, body?: unknown): Promise<T> {
+  return fetch(url, {
+    method: 'POST',
+    headers: body !== undefined
+      ? { 'Content-Type': 'application/json' }
+      : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  }).then(handleResponse<T>)
 }
 
 export const GameApi = {
-  // Récupérer les scénarios disponibles
+  // Récupérer les scénarios disponibles (route déclarée avec le slash final)
   async getScenarios(): Promise<Scenario[]> {
-    const response = await fetch(`${API_BASE}/scenarios`)
-    return handleResponse(response)
+    return handleResponse<Scenario[]>(await fetch(`${API_BASE}/scenarios/`))
   },
 
   // Créer une nouvelle partie
-  async createGame(scenarioId: string): Promise<GameState> {
-    const response = await fetch(`${API_BASE}/games`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scenario_id: scenarioId })
+  async createGame(scenarioId: string): Promise<Game> {
+    return post<Game>(`${API_BASE}/game`, { scenario_id: scenarioId })
+  },
+
+  // Récupérer l'état d'une partie (scalar fields seulement)
+  async getGame(gameId: string): Promise<Game> {
+    return handleResponse<Game>(await fetch(`${API_BASE}/game/${gameId}`))
+  },
+
+  // Ajouter un joueur à une partie
+  async addPlayer(gameId: string, player: NewPlayer): Promise<Player> {
+    return post<Player>(`${API_BASE}/player`, { ...player, game_id: gameId })
+  },
+
+  // L'API n'expose pas de route par partie : on filtre côté client
+  async getPlayersByGame(gameId: string): Promise<Player[]> {
+    const players = await handleResponse<Player[]>(
+      await fetch(`${API_BASE}/players`)
+    )
+    return players.filter((p) => p.game_id === gameId)
+  },
+
+  // Tirer les initiales et fixer l'ordre de passage + le joueur courant
+  async rollInitiative(gameId: string): Promise<Player[]> {
+    return post<Player[]>(`${API_BASE}/game/${gameId}/roll_initiative`)
+  },
+
+  // Récupérer tout l'historique d'une partie
+  async getHistory(gameId: string): Promise<HistoryEntry[]> {
+    return handleResponse<HistoryEntry[]>(
+      await fetch(`${API_BASE}/game/${gameId}/history`)
+    )
+  },
+
+  // Tour du joueur : exécuter l'option choisie (jet de dé côté backend)
+  async playPlayerTurn(gameId: string, optionId: number): Promise<Game> {
+    return post<Game>(`${API_BASE}/game/${gameId}/player_turn`, {
+      option_id: optionId,
     })
-    return handleResponse(response)
   },
 
-  // Rejoindre une partie
-  async joinGame(gameId: string, player: Omit<Player, 'id'>): Promise<GameState> {
-    const response = await fetch(`${API_BASE}/games/${gameId}/join`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(player)
-    })
-    return handleResponse(response)
+  // Tour de l'IA (maître de jeu) : narration + nouvelles options
+  async playAiTurn(gameId: string): Promise<Game> {
+    return post<Game>(`${API_BASE}/game/${gameId}/ai_turn`)
   },
-
-  // Envoyer une action
-  async sendAction(gameId: string, playerId: string, action: string): Promise<AIResponse> {
-    const response = await fetch(`${API_BASE}/games/${gameId}/action`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ player_id: playerId, action })
-    })
-
-    const data = await handleResponse(response)
-
-    // Vérification minimale de la structure de la réponse
-    if (!data.narration || !data.options) {
-      throw new Error("Réponse de l'IA mal formatée: narration ou options manquantes")
-    }
-
-    return data
-  },
-
-  // Choisir une option
-  async chooseOption(gameId: string, playerId: string, optionId: number): Promise<GameState> {
-    const response = await fetch(`${API_BASE}/games/${gameId}/choose`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ player_id: playerId, option_id: optionId })
-    })
-    return handleResponse(response)
-  },
-
-  // Vérifier le modèle Ollama
-  async checkModel(): Promise<{ model_exists: boolean }> {
-    const response = await fetch(`${API_BASE}/config/get_model`)
-    return handleResponse(response)
-  },
-
-  // Créer le modèle Ollama si nécessaire
-  async createModel(): Promise<{ status: string }> {
-    const response = await fetch(`${API_BASE}/config/set_model`, {
-      method: 'POST'
-    })
-    return handleResponse(response)
-  },
-
-  // Récupérer le dernier jet de dé
-  async getLastRoll(gameId: string): Promise<DiceRoll|null> {
-    try {
-      const response = await fetch(`${API_BASE}/games/${gameId}/last_roll`)
-      if (response.status === 404) {
-        return null
-      }
-      return handleResponse(response)
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('404')) {
-        return null
-      }
-      throw error
-    }
-  }
 }

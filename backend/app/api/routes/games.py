@@ -256,6 +256,16 @@ async def play_player_turn(
         modifier = 0
     base_target = int(option_success_rate * 100)
     target = max(0, min(100, base_target + modifier))
+    # Gestion du risque : plus l'option est risquée, plus elle rapporte de
+    # progression en cas de réussite (option sûre → +1, moyenne → +2/+3,
+    # risquée → +4, désespérée → +5). Sans cela, l'option la plus sûre
+    # serait toujours optimale et le joueur n'aurait aucune raison de
+    # prendre des risques. Une action impossible (taux nul) ne rapporte rien.
+    gain = (
+        0
+        if option_success_rate <= 0
+        else 1 + int((1 - option_success_rate) * 4 + 0.5)
+    )
     roll = randint(1, 100)
     success = roll <= target
     dice = models.DiceRoll(
@@ -266,11 +276,13 @@ async def play_player_turn(
         stat=related_stat if stat_value is not None else None,
         stat_value=stat_value,
         modifier=modifier,
+        gain=gain,
     )
 
     print(
         f"Player {actual_player.display_name} selected option {option_id}: {option_description} "
-        f"(roll={roll}, base_target={base_target}, modifier={modifier}, target={target}, success={success})"
+        f"(roll={roll}, base_target={base_target}, modifier={modifier}, target={target}, "
+        f"success={success}, gain={gain})"
     )
 
     # Applique les conséquences de l'option choisie sur le joueur
@@ -304,7 +316,12 @@ async def play_player_turn(
             "narration": (
                 f"{actual_player.display_name} choisit l'option {option_id} : "
                 f"{option_description}. Jet de dé : {roll} pour un seuil de "
-                f"{target}{stat_note} — {'réussite !' if success else 'échec...'}"
+                f"{target}{stat_note} — "
+                + (
+                    f"réussite ! +{gain} vers l'objectif"
+                    if success
+                    else "échec... aucune progression vers l'objectif"
+                )
             ),
             "options": [],
             "dice": dice.model_dump(),
@@ -325,10 +342,13 @@ async def play_player_turn(
         game.current_player_id = players_sorted[next_index].id
 
     # Conception : la progression vers l'objectif n'avance que sur un jet
-    # réussi — un échec est un revers à surmonter, pas un progrès. À 30/30,
-    # l'objectif est atteint. Une mort (PV <= 0) met fin à la partie.
+    # réussi — un échec est un revers à surmonter, pas un progrès. Le gain
+    # dépend du risque de l'option (voir plus haut). À 30/30, l'objectif est
+    # atteint. Une mort (PV <= 0) met fin à la partie.
     if success and game.active:
-        game.successed_turns += 1
+        game.successed_turns = min(
+            game.max_successed_turns, game.successed_turns + gain
+        )
         if game.successed_turns >= game.max_successed_turns:
             game.active = False
             print("🏁 Objectif atteint : la partie est terminée !")

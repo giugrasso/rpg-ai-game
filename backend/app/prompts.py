@@ -40,6 +40,9 @@ Ton JSON doit **toujours** suivre ce schéma :
 - **Lien avec les stats** :
     - `related_stat` doit correspondre à une statistique du joueur (ex : "force" pour un combat, "intelligence" pour résoudre une énigme).
     - Une option ne peut pas dépendre d'une stat que le joueur n'a pas.
+- **Gestion du risque** :
+    - Le moteur accorde **plus de progression en cas de réussite** aux options risquées (le gain est calculé depuis `success_rate` : option sûre → +1, moyenne → +2 ou +3, risquée → +4, désespérée → +5).
+    - Pour qu'une option risquée reste tentante, offre-lui en plus une récompense tangible (gains de PV/mana, avantage narratif, raccourci vers l'objectif).
 - **Cohérence** :
     - Les effets (`health_point_change`, `mana_point_change`) doivent être **réalistes** dans le contexte (ex : une potion de soin ne restaure pas 100% des PV si le scénario est difficile).
     - Si une action est impossible (ex : "voler sans ailes"), fixe `success_rate=0.0` et propose des alternatives.

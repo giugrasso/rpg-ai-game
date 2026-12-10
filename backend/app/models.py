@@ -221,6 +221,10 @@ class DiceRoll(BaseModel):
     stat_value: int | None = None
     # Points ajoutés au seuil de base (négatif = malus), 0 si sans effet.
     modifier: int = 0
+    # Progression vers l'objectif gagnée en cas de réussite : d'autant plus
+    # grande que l'option est risquée (sûre +1 … désespérée +5 ;
+    # 0 = action impossible).
+    gain: int = 0
 
 
 class PlayerTurnResult(BaseModel):

@@ -47,3 +47,14 @@ app.include_router(ai_models.router, prefix="/v1", tags=["aimodels"])
 app.include_router(scenarios.router, prefix="/v1", tags=["scenarios"])
 app.include_router(games.router, prefix="/v1", tags=["games"])
 app.include_router(players.router, prefix="/v1", tags=["players"])
+
+
+@app.get("/health", tags=["monitoring"])
+async def health() -> dict[str, str]:
+    """Sonde de vie (liveness).
+
+    Route opérationnelle, volontairement hors du préfixe `/v1` : un moniteur
+    externe interpote cette URL toutes les 30 s. Elle ne dépend d'aucune base
+    ni d'aucun moteur IA — elle ne fait que confirmer que le processus répond.
+    """
+    return {"status": "ok"}

@@ -3,6 +3,7 @@ import {
   HistoryEntry,
   NewPlayer,
   Player,
+  PlayerTurnResult,
   Scenario,
 } from '../types/gameTypes'
 
@@ -84,8 +85,11 @@ export const GameApi = {
   },
 
   // Tour du joueur : exécuter l'option choisie (jet de dé côté backend)
-  async playPlayerTurn(gameId: string, optionId: number): Promise<Game> {
-    return post<Game>(`${API_BASE}/game/${gameId}/player_turn`, {
+  async playPlayerTurn(
+    gameId: string,
+    optionId: number
+  ): Promise<PlayerTurnResult> {
+    return post<PlayerTurnResult>(`${API_BASE}/game/${gameId}/player_turn`, {
       option_id: optionId,
     })
   },

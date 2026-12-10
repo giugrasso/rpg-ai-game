@@ -9,6 +9,9 @@
   --dnd-green: #3a724f;
   --dnd-parchment: #f5e7d3;
   --dnd-light: #e8d5b5;
+  /* Tons clairs de réussite / échec, lisibles sur le fond sombre */
+  --dnd-green-light: #79c795;
+  --dnd-red-light: #e0788c;
 }
 
 body {
@@ -362,4 +365,145 @@ body {
 @font-face {
   font-family: 'Cinzel';
   src: url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap');
+}
+
+/* === Animation du jet de dé (tour du joueur) === */
+.dice-modal .modal-content {
+  background-color: rgba(18, 10, 3, 0.97);
+  border: 2px solid var(--dnd-accent);
+  border-radius: 6px;
+  box-shadow: 0 0 45px rgba(212, 175, 55, 0.35);
+}
+
+.dice-title {
+  font-family: 'MedievalSharp', 'Cinzel', serif;
+  color: var(--dnd-accent);
+  text-shadow: 0 0 8px rgba(212, 175, 55, 0.6);
+  letter-spacing: 1px;
+  margin-bottom: 0;
+}
+
+.dice-token {
+  width: 140px;
+  height: 140px;
+  margin: 1.5rem auto;
+  border-radius: 50%;
+  border: 3px solid var(--dnd-accent);
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.22), transparent 45%),
+    linear-gradient(160deg, #4a3520, #150d05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 0 25px rgba(212, 175, 55, 0.25),
+    inset 0 0 22px rgba(0, 0, 0, 0.65);
+}
+
+.dice-face {
+  font-family: 'MedievalSharp', 'Cinzel', serif;
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--dnd-parchment);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+/* Le dé roule : secousses, pendant que la valeur défile */
+.dice-rolling {
+  animation: dice-shake 0.45s linear infinite;
+}
+
+.dice-rolling .dice-face {
+  color: var(--dnd-light);
+}
+
+/* Résultat final : vert (réussite) ou rouge (échec) */
+.dice-success {
+  border-color: var(--dnd-green-light);
+  box-shadow:
+    0 0 38px rgba(121, 199, 149, 0.5),
+    inset 0 0 22px rgba(0, 0, 0, 0.55);
+  animation: dice-reveal 0.45s ease-out;
+}
+
+.dice-success .dice-face {
+  color: var(--dnd-green-light);
+}
+
+.dice-failure {
+  border-color: var(--dnd-red-light);
+  box-shadow:
+    0 0 38px rgba(224, 120, 140, 0.5),
+    inset 0 0 22px rgba(0, 0, 0, 0.55);
+  animation:
+    dice-reveal 0.45s ease-out,
+    dice-shake 0.4s linear 0.45s 1;
+}
+
+.dice-failure .dice-face {
+  color: var(--dnd-red-light);
+}
+
+.dice-detail {
+  color: var(--dnd-light);
+  font-size: 1.05rem;
+}
+
+/* Hauteur réservée : le verdict n'efface pas le reste du modal */
+.dice-verdict {
+  min-height: 1.6rem;
+  margin-top: 0.5rem;
+  margin-bottom: 0;
+  font-weight: bold;
+}
+
+.dice-verdict-success {
+  color: var(--dnd-green-light);
+}
+
+.dice-verdict-failure {
+  color: var(--dnd-red-light);
+}
+
+@keyframes dice-shake {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  20% {
+    transform: translate(-7px, 4px) rotate(-9deg);
+  }
+  40% {
+    transform: translate(6px, -5px) rotate(8deg);
+  }
+  60% {
+    transform: translate(-5px, -3px) rotate(-7deg);
+  }
+  80% {
+    transform: translate(7px, 5px) rotate(10deg);
+  }
+}
+
+@keyframes dice-reveal {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.3;
+  }
+  60% {
+    transform: scale(1.16);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Respect des préférences système : le dé affiche son résultat sans bouger */
+@media (prefers-reduced-motion: reduce) {
+  .dice-rolling,
+  .dice-success,
+  .dice-failure {
+    animation: none;
+  }
 }

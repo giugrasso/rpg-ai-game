@@ -1,0 +1,96 @@
+import { useEffect, useState } from 'react'
+import { Modal } from 'react-bootstrap'
+import { DiceRoll } from '../types/gameTypes'
+
+// Durée de la phase « le dé roule », puis du résultat affiché.
+const ROLL_MS = 1600
+const RESULT_MS = 1900
+// Fréquence à laquelle les valeurs défilent pendant que le dé roule.
+const FLICKER_MS = 70
+
+interface DiceRollOverlayProps {
+  dice: DiceRoll
+  /** Appelée une fois le résultat affiché suffisamment longtemps. */
+  onFinish: () => void
+}
+
+/**
+ * Animation du jet de dé qui décide de la réussite d'une option.
+ *
+ * Le dé « roule » (secousses + valeurs qui défilent) puis s'arrête sur le
+ * résultat renvoyé par le backend : vert en cas de réussite, rouge en cas
+ * d'échec. Seconde option d'animation respectée : `prefers-reduced-motion`.
+ */
+export function DiceRollOverlay({ dice, onFinish }: DiceRollOverlayProps) {
+  const [rolling, setRolling] = useState(true)
+  const [face, setFace] = useState(1)
+
+  useEffect(() => {
+    const reduceMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches
+    const rollMs = reduceMotion ? 0 : ROLL_MS
+
+    let flicker: ReturnType<typeof setInterval> | undefined
+    if (rollMs > 0) {
+      flicker = setInterval(() => {
+        setFace(1 + Math.floor(Math.random() * 100))
+      }, FLICKER_MS)
+    }
+
+    const stopRolling = setTimeout(() => {
+      if (flicker !== undefined) clearInterval(flicker)
+      setFace(dice.roll)
+      setRolling(false)
+    }, rollMs)
+
+    const finish = setTimeout(onFinish, rollMs + RESULT_MS)
+
+    return () => {
+      if (flicker !== undefined) clearInterval(flicker)
+      clearTimeout(stopRolling)
+      clearTimeout(finish)
+    }
+  }, [dice.roll, dice.success, onFinish])
+
+  const tokenClass = rolling
+    ? 'dice-rolling'
+    : dice.success
+      ? 'dice-success'
+      : 'dice-failure'
+
+  return (
+    <Modal
+      show
+      centered
+      animation={false}
+      backdrop="static"
+      keyboard={false}
+      className="dice-modal"
+      aria-labelledby="dice-roll-title"
+    >
+      <Modal.Body className="text-center">
+        <h5 id="dice-roll-title" className="dice-title">
+          {rolling ? 'Le dé roule…' : dice.success ? 'Réussite !' : 'Échec…'}
+        </h5>
+
+        <div className={`dice-token ${tokenClass}`}>
+          <span className="dice-face">{face}</span>
+        </div>
+
+        <p className="dice-detail mb-0">
+          Jet de <strong>{dice.roll}</strong> pour un seuil de{' '}
+          <strong>{dice.target}</strong>
+        </p>
+
+        <p
+          className={`dice-verdict ${
+            rolling ? '' : dice.success ? 'dice-verdict-success' : 'dice-verdict-failure'
+          }`}
+        >
+          {rolling ? '' : dice.success ? 'L’action parvient à bon port.' : 'L’action tourne mal…'}
+        </p>
+      </Modal.Body>
+    </Modal>
+  )
+}

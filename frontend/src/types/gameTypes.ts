@@ -61,6 +61,14 @@ export interface Option {
   related_stat: string
 }
 
+// Jet de dé (% d100) effectué par le backend pour tenter une option.
+// L'option réussit si `roll <= target`.
+export interface DiceRoll {
+  roll: number
+  target: number
+  success: boolean
+}
+
 export interface HistoryEntry {
   id: string
   game_id: string
@@ -71,8 +79,14 @@ export interface HistoryEntry {
   result: {
     narration?: string
     options?: Option[]
+    // Présent sur les entrées « choix du joueur » (tour joueur)
+    dice?: DiceRoll
   }
 }
+
+// Réponse de POST /game/{id}/player_turn : l'état de la partie (champs de
+// `Game` au premier niveau) augmenté du jet de dé à animer.
+export type PlayerTurnResult = Game & { dice: DiceRoll }
 
 // Corps de requête pour POST /v1/player (id/generés côté backend)
 export interface NewPlayer {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Alert,
   Badge,
@@ -14,9 +14,16 @@ import {
 } from 'react-bootstrap'
 import { GameApi } from './api/gameApi'
 import { ActionOptions } from './components/ActionOptions'
+import { DiceRollOverlay } from './components/DiceRollOverlay'
 import { GameBoard } from './components/GameBoard'
 import { PlayerStats } from './components/PlayerStats'
-import { Game, HistoryEntry, Player, Scenario } from './types/gameTypes'
+import {
+  DiceRoll,
+  Game,
+  HistoryEntry,
+  Player,
+  Scenario,
+} from './types/gameTypes'
 import './App.css'
 
 function errorMessage(err: unknown): string {
@@ -36,6 +43,22 @@ function App() {
   const [initialLoading, setInitialLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Jet de dé en cours d'animation (null = aucune animation affichée)
+  const [dice, setDice] = useState<DiceRoll | null>(null)
+  const diceFinishRef = useRef<(() => void) | null>(null)
+
+  // Attend la fin de l'animation du dé (signalée par `handleDiceFinish`)
+  const waitForDice = () =>
+    new Promise<void>((resolve) => {
+      diceFinishRef.current = resolve
+    })
+
+  const handleDiceFinish = useCallback(() => {
+    const done = diceFinishRef.current
+    diceFinishRef.current = null
+    done?.()
+  }, [])
 
   const scenario = scenarios.find((s) => s.id === selectedScenarioId) ?? null
 
@@ -114,18 +137,25 @@ function App() {
     }
   }
 
-  // Tour du joueur : exécuter l'option choisie puis enchaîner sur l'IA
+  // Tour du joueur : option choisie → jet de dé animé → tour de l'IA
   const chooseOption = async (optionId: number) => {
     if (!game || busy) return
     try {
       setBusy(true)
       setError(null)
-      await GameApi.playPlayerTurn(game.id, optionId)
+      const result = await GameApi.playPlayerTurn(game.id, optionId)
+
+      // Le dé s'anime ; le maître de jeu n'est appelé qu'après
+      setDice(result.dice)
+      await waitForDice()
+      setDice(null)
+
       await GameApi.playAiTurn(game.id)
       await refreshGameState(game.id)
     } catch (err) {
       setError('Erreur lors du tour : ' + errorMessage(err))
     } finally {
+      setDice(null)
       setBusy(false)
     }
   }
@@ -258,7 +288,12 @@ function App() {
           <Navbar.Brand>RPG AI Game</Navbar.Brand>
           <div className="ms-auto d-flex align-items-center gap-2">
             <Badge bg="secondary">{scenario?.name ?? 'Partie en cours'}</Badge>
-            <Button variant="outline-light" size="sm" onClick={resetToMenu}>
+            <Button
+              variant="outline-light"
+              size="sm"
+              onClick={resetToMenu}
+              disabled={busy}
+            >
               Nouvelle partie
             </Button>
           </div>
@@ -348,6 +383,9 @@ function App() {
           </Col>
         </Row>
       </Container>
+
+      {/* Animation du jet de dé après le choix d'une option */}
+      {dice && <DiceRollOverlay dice={dice} onFinish={handleDiceFinish} />}
     </>
   )
 }

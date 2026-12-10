@@ -7,6 +7,7 @@ import {
   Col,
   Container,
   Form,
+  Modal,
   Navbar,
   ProgressBar,
   Row,
@@ -43,6 +44,9 @@ function App() {
   const [initialLoading, setInitialLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Fenêtre « Comment se joue la partie ? » (dynamique de progression).
+  const [showRules, setShowRules] = useState(false)
 
   // Jet de dé en cours d'animation (null = aucune animation affichée)
   const [dice, setDice] = useState<DiceRoll | null>(null)
@@ -270,6 +274,17 @@ function App() {
 
   // === Écran de jeu ===
   const gameOver = !game.active
+  // Fin de partie : victoire (objectif atteint, 30/30) ou défaite (PV <= 0).
+  const fallenPlayer = players.find((p) => p.hp <= 0 || !p.alive)
+  const isVictory =
+    gameOver &&
+    !fallenPlayer &&
+    game.successed_turns >= game.max_successed_turns
+  // Dernier jet connu : permet d'informer le joueur de la dynamique en cours
+  // (un échec ne fait pas progresser, il faut revenir sur le chemin).
+  const lastDice = [...history]
+    .reverse()
+    .find((h) => h.result.dice)?.result.dice
   const currentPlayer =
     players.find((p) => p.id === game.current_player_id) ?? null
   const lastAssistant = [...history]
@@ -288,6 +303,14 @@ function App() {
           <Navbar.Brand>RPG AI Game</Navbar.Brand>
           <div className="ms-auto d-flex align-items-center gap-2">
             <Badge bg="secondary">{scenario?.name ?? 'Partie en cours'}</Badge>
+            <Button
+              variant="outline-light"
+              size="sm"
+              onClick={() => setShowRules(true)}
+              aria-label="Comment se joue la partie ?"
+            >
+              ?
+            </Button>
             <Button
               variant="outline-light"
               size="sm"
@@ -310,6 +333,23 @@ function App() {
             </span>
           </div>
           <ProgressBar striped now={progressPercent} variant="success" style={{ height: '16px' }} />
+          <div className="form-text mt-1">
+            {lastDice && !lastDice.success ? (
+              <span className="text-warning">
+                ⚠ Dernier jet en échec : la progression ne bouge pas — trouve
+                un moyen de revenir sur le chemin.
+              </span>
+            ) : progressPercent >= 75 ? (
+              <span className="text-success">
+                Les joueurs approchent de l&apos;objectif…
+              </span>
+            ) : (
+              <span>
+                Un jet réussi rapproche les joueurs de l&apos;objectif ; un
+                échec oblige à se ressaisir.
+              </span>
+            )}
+          </div>
         </div>
 
         {error && (
@@ -323,15 +363,29 @@ function App() {
             <GameBoard game={game} history={history} />
 
             {gameOver ? (
-              <Alert variant="success" className="mt-3">
-                <h5>🏁 Partie terminée !</h5>
-                <p className="mb-2">
-                  Les joueurs ont atteint l&apos;objectif du scénario.
-                </p>
-                <Button variant="outline-success" onClick={resetToMenu}>
-                  Retour au menu
-                </Button>
-              </Alert>
+              isVictory ? (
+                <Alert variant="success" className="mt-3">
+                  <h5>🏁 Objectif atteint !</h5>
+                  <p className="mb-2">
+                    Les joueurs ont atteint le but du scénario.
+                  </p>
+                  <Button variant="outline-success" onClick={resetToMenu}>
+                    Retour au menu
+                  </Button>
+                </Alert>
+              ) : (
+                <Alert variant="danger" className="mt-3">
+                  <h5>💀 Partie perdue</h5>
+                  <p className="mb-2">
+                    {fallenPlayer
+                      ? `${fallenPlayer.display_name} est tombé au combat : l'aventure s'arrête ici.`
+                      : "L'aventure s'arrête ici."}
+                  </p>
+                  <Button variant="outline-danger" onClick={resetToMenu}>
+                    Retour au menu
+                  </Button>
+                </Alert>
+              )
             ) : isPlayerTurn ? (
               currentOptions.length > 0 ? (
                 <ActionOptions
@@ -386,6 +440,46 @@ function App() {
 
       {/* Animation du jet de dé après le choix d'une option */}
       {dice && <DiceRollOverlay dice={dice} onFinish={handleDiceFinish} />}
+
+      {/* Règles du jeu : la dynamique progression / échec / victoire / défaite */}
+      <Modal
+        show={showRules}
+        onHide={() => setShowRules(false)}
+        centered
+        aria-labelledby="rules-modal-title"
+      >
+        <Modal.Header closeButton>
+          <Modal.Title id="rules-modal-title">
+            Comment se joue la partie ?
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <ul className="mb-0">
+            <li className="mb-2">
+              Chaque option choisie donne lieu à un <strong>jet de dé</strong>{' '}
+              (% d100), ajusté par les <strong>stats du personnage</strong>{' '}
+              liées à l&apos;action.
+            </li>
+            <li className="mb-2">
+              <strong>Jet réussi</strong> : la <strong>progression vers
+              l&apos;objectif</strong> avance.
+            </li>
+            <li className="mb-2">
+              <strong>Jet échoué</strong> : la progression ne bouge pas — il
+              faut <strong>trouver un moyen de se ressaisir</strong> et de
+              revenir sur le chemin (les options proposées le permettent).
+            </li>
+            <li className="mb-2">
+              <strong>30/30</strong> : l&apos;objectif du scénario est atteint
+              — <strong>victoire</strong>.
+            </li>
+            <li>
+              <strong>PV à 0</strong> : le personnage est hors de combat —{' '}
+              <strong>défaite</strong>.
+            </li>
+          </ul>
+        </Modal.Body>
+      </Modal>
     </>
   )
 }

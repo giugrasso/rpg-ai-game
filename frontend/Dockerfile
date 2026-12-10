@@ -14,10 +14,6 @@ RUN npm install
 # Copier tout le code source
 COPY ./ ./
 
-# Passer la variable VITE_API_URL au build
-ARG VITE_API_URL
-ENV VITE_API_URL=${VITE_API_URL}
-
 # Build production (Vite)
 RUN npm run build
 

@@ -1,3 +1,6 @@
+# La config IA (OPENAI_API_BASE / OPENAI_API_KEY / OPENAI_MODEL) se règle
+# dans le fichier .env à la racine (copier .env.example → .env).
+# Docker Compose lit ce .env pour interpoler les variables ci-dessous.
 services:
   db:
     image: postgres:16
@@ -11,25 +14,17 @@ services:
     ports:
       - "5432:5432"
 
-  redis:
-    image: redis:7
-    restart: always
-    ports:
-      - "6379:6379"
-
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     restart: always
     environment:
-      DATABASE_URL: postgresql+psycopg2://gameuser:gamepass@db:5432/gamedb
-      REDIS_URL: redis://redis:6379/0
-      OLLAMA_URL: http://ollama:11434
+      OPENAI_API_BASE: ${OPENAI_API_BASE:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-EMPTY}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
     depends_on:
       - db
-      - redis
-      - ollama
     ports:
       - "8000:8000"
     develop:
@@ -65,31 +60,5 @@ services:
         - path: ./frontend/package-lock.json
           action: rebuild
 
-  ollama:
-    image: ollama/ollama:0.12.0
-    restart: always
-    volumes:
-      - ./ia/ollama:/root/.ollama
-      - ./ia/ollama-entrypoint.sh:/entrypoint.sh
-    ports:
-      - "11434:11434"
-    entrypoint: [ "/usr/bin/bash", "/entrypoint.sh" ]
-    environment:
-      - OLLAMA_KEEP_ALIVE=-1
-    # Uncomment the following lines to enable GPU support with NVIDIA Docker
-    # Make sure you have the NVIDIA Container Toolkit installed on your host machine
-    # and that your GPU is compatible.
-    # Also, ensure that the base image supports CUDA if needed.
-    # For more details, refer to the NVIDIA documentation:
-    # https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [ gpu ]
-
 volumes:
   pgdata:
-  ollama_data:

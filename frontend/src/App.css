@@ -1,412 +1,551 @@
-/* Thème sombre inspiré de Donjons & Dragons */
+/* ==========================================================================
+   Thème « Ardoise & Or » — D&D moderne inspiré de D&D Beyond / BG3.
+   Fond ardoise profonde, accents or raffinés, typographie lisible
+   (Cinzel pour les titres, police système pour l'interface, Spectral
+   pour la narration), coins arrondis et ombres douces.
+   ========================================================================== */
+
 :root {
-  --dnd-dark: #1a120b;
-  --dnd-darker: #120a03;
-  --dnd-accent: #d4af37;
-  --dnd-secondary: #6b4f2f;
-  --dnd-red: #9e1b32;
-  --dnd-blue: #2a52be;
-  --dnd-green: #3a724f;
-  --dnd-parchment: #f5e7d3;
-  --dnd-light: #e8d5b5;
-  /* Tons clairs de réussite / échec, lisibles sur le fond sombre */
-  --dnd-green-light: #79c795;
-  --dnd-red-light: #e0788c;
+  /* Palette */
+  --bg: #0e1116;
+  --surface: #151a23;
+  --surface-2: #1a2029;
+  --surface-3: #131822;
+  --border: rgba(201, 168, 76, 0.16);
+  --border-strong: rgba(201, 168, 76, 0.38);
+  --border-soft: rgba(255, 255, 255, 0.07);
+
+  --gold: #c9a84c;
+  --gold-bright: #e8c874;
+  --gold-dim: rgba(201, 168, 76, 0.1);
+
+  --text: #e9e4da;
+  --text-muted: #9aa4b5;
+  --text-faint: #6f7a8c;
+
+  --green: #6fcf97;
+  --green-deep: #46b478;
+  --red: #e57388;
+  --red-deep: #d95f76;
+  --arcane: #7d9bff;
+  --arcane-deep: #5f7fe8;
+
+  /* Typographies */
+  --font-display: 'Cinzel', 'Times New Roman', serif;
+  --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-prose: 'Spectral', Georgia, 'Times New Roman', serif;
 }
+
+/* === Base === */
 
 body {
-  background-color: var(--dnd-dark);
-  color: var(--dnd-parchment);
-  font-family: 'Cinzel', 'Times New Roman', serif;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
   min-height: 100vh;
   background-image:
-    radial-gradient(circle at 10% 20%, rgba(255, 255, 255, 0.03) 0%, transparent 20%),
-    radial-gradient(circle at 90% 80%, rgba(255, 255, 255, 0.03) 0%, transparent 20%);
+    radial-gradient(ellipse 80% 50% at 15% -10%, rgba(95, 127, 232, 0.07), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 90% 110%, rgba(201, 168, 76, 0.05), transparent 60%);
+  background-attachment: fixed;
 }
 
+h1,
+h2 {
+  font-family: var(--font-display);
+  color: var(--gold-bright);
+  letter-spacing: 0.03em;
+}
+
+::selection {
+  background: rgba(201, 168, 76, 0.35);
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* Barres de défilement fines, discrètes */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2a3140 transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2a3140;
+  border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #354052;
+}
+
+/* === Barre de navigation (verre fumé) === */
+
 .navbar {
-  background-color: var(--dnd-darker) !important;
-  border-bottom: 1px solid var(--dnd-secondary);
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+  background-color: rgba(14, 17, 22, 0.82) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
 }
 
 .navbar-brand {
-  font-family: 'MedievalSharp', 'Cinzel', serif;
-  font-size: 1.8rem;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
   font-weight: 700;
-  color: var(--dnd-accent) !important;
-  text-shadow: 0 0 5px rgba(212, 175, 55, 0.7);
+  letter-spacing: 0.04em;
+  color: var(--gold-bright) !important;
+  text-shadow: 0 0 18px rgba(201, 168, 76, 0.35);
 }
 
+.nav-link {
+  color: var(--text) !important;
+  font-weight: 600;
+  transition: color 0.2s;
+}
+
+.nav-link:hover {
+  color: var(--gold-bright) !important;
+}
+
+/* === Cartes === */
+
 .card {
-  background-color: var(--dnd-darker);
-  border: 1px solid var(--dnd-secondary);
-  box-shadow: 0 0 15px rgba(0, 0, 0, 0.7);
-  border-radius: 0;
+  background: linear-gradient(180deg, #171d27 0%, #121722 100%);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+.card-glow {
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+
+.card-glow:hover {
+  border-color: var(--border-strong);
+  box-shadow:
+    0 10px 34px rgba(0, 0, 0, 0.4),
+    0 0 22px rgba(201, 168, 76, 0.08);
 }
 
 .card-header {
-  background-color: var(--dnd-secondary);
-  border-bottom: 1px solid var(--dnd-accent);
-  color: var(--dnd-parchment);
-  font-weight: bold;
+  background-color: rgba(201, 168, 76, 0.05);
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.8rem 1.1rem;
 }
 
 .card-body {
-  background-color: rgba(26, 18, 11, 0.8);
-  border: 1px solid rgba(107, 79, 47, 0.3);
-  backdrop-filter: blur(2px);
+  background: transparent;
+  border: none;
+}
+
+.card-title {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--gold-bright);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+/* En-têtes de carte stylés (« Options disponibles », « Personnage »…) */
+.dnd-title {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--gold-bright);
+}
+
+.card-text {
+  color: var(--text-muted);
+  font-size: 0.98rem;
+  line-height: 1.6;
+}
+
+/* === Narration : manuscrit éclairé, version moderne === */
+
+.parchment-effect {
+  position: relative;
+  background:
+    linear-gradient(165deg, rgba(201, 168, 76, 0.08), rgba(201, 168, 76, 0.02) 55%),
+    var(--surface-3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--gold);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.03),
+    0 4px 16px rgba(0, 0, 0, 0.25);
 }
 
 .narration-text {
   white-space: pre-line;
-  font-size: 1.1rem;
+  font-family: var(--font-prose);
+  font-size: 1.08rem;
   line-height: 1.8;
-  color: var(--dnd-parchment);
-  background-color: rgba(20, 10, 3, 0.5);
-  padding: 15px;
-  border-left: 3px solid var(--dnd-accent);
-  border-radius: 0 5px 5px 0;
-  position: relative;
-  margin-bottom: 20px;
+  color: var(--text);
 }
 
-.narration-text:before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -10px;
-  width: 0;
-  height: 0;
-  border-top: 15px solid transparent;
-  border-bottom: 15px solid transparent;
-  border-right: 15px solid var(--dnd-accent);
+/* === Boutons === */
+
+.btn {
+  border-radius: 10px;
+  font-weight: 600;
+  transition: transform 0.15s, box-shadow 0.2s, background-color 0.2s,
+    border-color 0.2s, color 0.2s;
 }
 
 .btn-primary {
-  background-color: var(--dnd-accent);
-  border-color: var(--dnd-secondary);
-  color: var(--dnd-dark);
-  font-weight: bold;
-  transition: all 0.3s;
-  text-shadow: 0 0 2px rgba(0, 0, 0, 0.3);
-  border-width: 2px;
+  background: linear-gradient(180deg, #d8b95f, #b6933d);
+  border: 1px solid rgba(201, 168, 76, 0.6);
+  color: #191307;
 }
 
-.btn-primary:hover {
-  background-color: #b89f2d;
-  border-color: #8a6f23;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 8px rgba(212, 175, 55, 0.4);
-}
-
-.btn-outline-primary {
-  background-color: transparent;
-  border-color: var(--dnd-accent);
-  color: var(--dnd-accent);
-  font-weight: bold;
-  transition: all 0.3s;
-  border-width: 2px;
-  position: relative;
-  overflow: hidden;
-}
-
-.btn-outline-primary:hover {
-  background-color: rgba(212, 175, 55, 0.1);
-  color: var(--dnd-light);
-  border-color: var(--dnd-light);
-  box-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
-}
-
-.btn-option {
-  background-color: rgba(26, 18, 11, 0.7);
-  border: 2px solid var(--dnd-secondary);
-  color: var(--dnd-parchment);
-  margin-bottom: 10px;
-  transition: all 0.3s;
-  text-align: left;
-  padding: 15px;
-}
-
-.btn-option:hover {
-  background-color: rgba(107, 79, 47, 0.5);
-  border-color: var(--dnd-accent);
-  box-shadow: 0 0 10px rgba(212, 175, 55, 0.2);
-}
-
-.progress {
-  height: 20px;
-  border-radius: 0;
-  background-color: var(--dnd-secondary);
-}
-
-.progress-bar {
-  background-color: var(--dnd-red);
-}
-
-.progress-bar.bg-primary {
-  background-color: var(--dnd-blue);
-}
-
-.badge {
-  background-color: var(--dnd-secondary);
-  color: var(--dnd-parchment);
-  font-weight: bold;
-}
-
-.badge.bg-primary {
-  background-color: var(--dnd-accent);
-  color: var(--dnd-dark);
-}
-
-.list-group-item {
-  background-color: transparent;
-  border-bottom: 1px solid var(--dnd-secondary);
-  color: var(--dnd-parchment);
-}
-
-.spinner-border {
-  color: var(--dnd-accent);
-}
-
-.alert {
-  background-color: rgba(107, 79, 47, 0.7);
-  border-color: var(--dnd-accent);
-  color: var(--dnd-parchment);
-}
-
-.alert-danger {
-  background-color: rgba(158, 27, 50, 0.3);
-  border-color: var(--dnd-red);
-}
-
-.card-text {
-  color: var(--dnd-light);
-  font-size: 1rem;
-  line-height: 1.6;
-}
-
-/* Style pour les options avec effets D&D */
-.option-card {
-  background-color: rgba(26, 18, 11, 0.7);
-  border: 1px solid var(--dnd-secondary);
-  padding: 15px;
-  margin-bottom: 15px;
-  border-radius: 5px;
-  position: relative;
-  overflow: hidden;
-  transition: all 0.3s;
-  color: var(--dnd-light)
-}
-
-.option-card:hover {
-  background-color: rgba(107, 79, 47, 0.5);
-  box-shadow: 0 0 15px rgba(212, 175, 55, 0.3);
-  transform: translateY(-3px);
-}
-
-.option-card:before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 5px;
-  background: linear-gradient(90deg, transparent, var(--dnd-accent), transparent);
-}
-
-.option-success {
-  border-left: 3px solid var(--dnd-green);
-}
-
-.option-danger {
-  border-left: 3px solid var(--dnd-red);
-}
-
-.option-neutral {
-  border-left: 3px solid var(--dnd-blue);
-}
-
-.stat-value {
-  font-family: 'MedievalSharp', 'Cinzel', serif;
-  font-size: 1.2rem;
-  color: var(--dnd-accent);
-}
-
-/* Effet parchemin pour les textes importants */
-.parchment-effect {
-  position: relative;
-  padding: 15px;
-  background-color: var(--dnd-parchment);
-  color: var(--dnd-dark);
-  border: 1px solid #d4af37;
-  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.2);
-}
-
-.parchment-effect:before {
-  content: "";
-  position: absolute;
-  top: 5px;
-  left: 5px;
-  right: 5px;
-  bottom: 5px;
-  border: 1px solid rgba(0, 0, 0, 0.1);
-  pointer-events: none;
-}
-
-/* Animation pour les boutons */
-@keyframes pulse {
-  0% { box-shadow: 0 0 0 0 rgba(212, 175, 55, 0.4); }
-  70% { box-shadow: 0 0 0 10px rgba(212, 175, 55, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(212, 175, 55, 0); }
+.btn-primary:hover,
+.btn-primary:focus {
+  background: linear-gradient(180deg, #e3c56e, #c2a047);
+  border-color: var(--gold-bright);
+  color: #191307;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(201, 168, 76, 0.25);
 }
 
 .btn-primary:active {
-  animation: pulse 0.5s;
   transform: translateY(0);
 }
 
-/* Style pour les titres */
-.card-title {
-  color: var(--dnd-accent);
-  font-family: 'MedievalSharp', 'Cinzel', serif;
-  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
-  border-bottom: 1px solid var(--dnd-accent);
-  padding-bottom: 5px;
-  margin-bottom: 15px;
+.btn-primary:disabled,
+.btn-primary.disabled {
+  background: #232a36;
+  border-color: rgba(255, 255, 255, 0.08);
+  color: var(--text-faint);
+  opacity: 1;
+  transform: none;
+  box-shadow: none;
 }
 
-/* Style pour les statistiques */
+.btn-outline-primary {
+  color: var(--gold);
+  border-color: rgba(201, 168, 76, 0.55);
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus {
+  background-color: rgba(201, 168, 76, 0.12);
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+.btn-outline-light {
+  color: var(--text);
+  border-color: rgba(233, 228, 218, 0.3);
+}
+
+.btn-outline-light:hover,
+.btn-outline-light:focus {
+  background-color: rgba(201, 168, 76, 0.12);
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+.btn-outline-success {
+  color: var(--green);
+  border-color: rgba(111, 207, 151, 0.5);
+}
+
+.btn-outline-success:hover {
+  background-color: rgba(111, 207, 151, 0.12);
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.btn-outline-danger {
+  color: var(--red);
+  border-color: rgba(229, 115, 136, 0.5);
+}
+
+.btn-outline-danger:hover {
+  background-color: rgba(229, 115, 136, 0.12);
+  border-color: var(--red);
+  color: var(--red);
+}
+
+/* croix de fermeture des modales/alertes, visible sur fond sombre */
+.btn-close {
+  filter: invert(1) grayscale(1) brightness(1.8);
+}
+
+/* === Cartes d'options === */
+
+.option-card {
+  background-color: var(--surface-3);
+  border: 1px solid var(--border-soft);
+  border-left: 3px solid var(--arcane);
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+  margin-bottom: 0.9rem;
+  color: var(--text);
+  transition: transform 0.2s, background-color 0.2s, border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.option-card:hover {
+  transform: translateY(-2px);
+  background-color: #161c28;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+
+.option-success {
+  border-left-color: var(--green);
+}
+
+.option-danger {
+  border-left-color: var(--red);
+}
+
+.option-neutral {
+  border-left-color: var(--arcane);
+}
+
+/* === Barres de progression (pills) === */
+
+.progress {
+  background-color: #222836;
+  border-radius: 999px;
+}
+
+.progress-bar {
+  background-color: var(--gold);
+}
+
+.progress-bar.bg-success {
+  background-color: var(--green-deep) !important;
+}
+
+.progress-bar.bg-danger {
+  background-color: var(--red-deep) !important;
+}
+
+.progress-bar.bg-primary {
+  background-color: var(--arcane-deep) !important;
+}
+
+/* === Badges (pilules) === */
+
+.badge {
+  border-radius: 50rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 0.4em 0.85em;
+}
+
+.stat-badge {
+  border-radius: 50rem;
+  padding: 0.35em 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+}
+
+.badge.bg-primary {
+  background-color: var(--gold) !important;
+  color: #191307 !important;
+}
+
+.badge.bg-secondary {
+  background-color: rgba(233, 228, 218, 0.07) !important;
+  border-color: rgba(233, 228, 218, 0.18);
+  color: var(--text);
+}
+
+.badge.bg-info {
+  background-color: rgba(125, 155, 255, 0.13) !important;
+  border-color: rgba(125, 155, 255, 0.35);
+  color: #b3c4ff;
+}
+
+.badge.bg-warning {
+  background-color: rgba(201, 168, 76, 0.9) !important;
+  color: #191307;
+}
+
+/* === Statistiques === */
+
 .stats-container {
-  background-color: rgba(26, 18, 11, 0.7);
-  border: 1px solid var(--dnd-secondary);
-  padding: 15px;
-  border-radius: 5px;
+  background-color: var(--surface-3);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  padding: 1rem;
 }
 
 .stat-item {
   display: flex;
   justify-content: space-between;
-  padding: 8px 0;
-  border-bottom: 1px solid rgba(107, 79, 47, 0.3);
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border-soft);
 }
 
 .stat-name {
-  color: var(--dnd-light);
-  font-weight: bold;
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.95rem;
 }
 
-/* Style pour la barre de navigation */
-.nav-link {
-  color: var(--dnd-parchment) !important;
-  font-weight: bold;
-  transition: all 0.3s;
+.stat-value {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--gold-bright);
 }
 
-.nav-link:hover {
-  color: var(--dnd-accent) !important;
-  text-shadow: 0 0 5px rgba(212, 175, 55, 0.5);
+.list-group-item {
+  background-color: transparent;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--text);
 }
 
-/* Style pour les containers */
-.container {
-  padding-top: 20px;
+.spinner-border {
+  color: var(--gold);
 }
 
-/* Effet de lumière pour les cartes */
-.card-glow {
-  position: relative;
+/* === Alertes === */
+
+.alert {
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
 }
 
-.card-glow:after {
-  content: "";
-  position: absolute;
-  top: -2px;
-  left: -2px;
-  right: -2px;
-  bottom: -2px;
-  border: 2px solid var(--dnd-accent);
-  opacity: 0;
-  transition: opacity 0.3s;
-  border-radius: 5px;
-  z-index: -1;
+.alert-danger {
+  background-color: rgba(229, 115, 136, 0.09);
+  border-color: rgba(229, 115, 136, 0.45);
 }
 
-.card-glow:hover:after {
-  opacity: 0.3;
+.alert-success {
+  background-color: rgba(111, 207, 151, 0.09);
+  border-color: rgba(111, 207, 151, 0.45);
 }
 
-/* Style pour les options d'action */
-.action-option {
-  cursor: pointer;
-  transition: all 0.3s;
+.alert-warning {
+  background-color: rgba(201, 168, 76, 0.09);
+  border-color: rgba(201, 168, 76, 0.45);
 }
 
-.action-option:hover {
-  background-color: rgba(212, 175, 55, 0.1);
+/* === Formulaires (écran d'accueil) === */
+
+.form-label {
+  color: var(--text-muted);
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
-/* Style pour les badges de stats */
-.stat-badge {
-  background-color: var(--dnd-secondary);
-  color: var(--dnd-accent);
-  font-weight: bold;
-  padding: 5px 10px;
-  border-radius: 15px;
-  border: 1px solid var(--dnd-accent);
+.form-control,
+.form-select {
+  background-color: #10141b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  color: var(--text);
 }
 
-/* Fonts pour le thème D&D */
-@font-face {
-  font-family: 'MedievalSharp';
-  src: url('https://fonts.cdnfonts.com/css/medievalsharp') format('woff2');
+.form-control::placeholder {
+  color: var(--text-faint);
 }
 
-@font-face {
-  font-family: 'Cinzel';
-  src: url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap');
+.form-control:focus,
+.form-select:focus {
+  background-color: #10141b;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 0.2rem rgba(201, 168, 76, 0.15);
+  color: var(--text);
 }
 
-/* === Animation du jet de dé (tour du joueur) === */
+/* chevron doré du menu déroulant */
+.form-select {
+  --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23c9a84c' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
+
+.form-select option {
+  background-color: #10141b;
+  color: var(--text);
+}
+
+/* === Modales (règles du jeu, dé) === */
+
+.modal-content {
+  background: linear-gradient(180deg, var(--surface-2), #141922);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  color: var(--text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.modal-header {
+  border-bottom-color: var(--border);
+}
+
+.modal-title {
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+  color: var(--gold-bright);
+}
+
+/* === Animation du jet de dé === */
+
 .dice-modal .modal-content {
-  background-color: rgba(18, 10, 3, 0.97);
-  border: 2px solid var(--dnd-accent);
-  border-radius: 6px;
-  box-shadow: 0 0 45px rgba(212, 175, 55, 0.35);
+  background: linear-gradient(180deg, #1a2029, #12161f);
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.6),
+    0 0 40px rgba(201, 168, 76, 0.12);
 }
 
 .dice-title {
-  font-family: 'MedievalSharp', 'Cinzel', serif;
-  color: var(--dnd-accent);
-  text-shadow: 0 0 8px rgba(212, 175, 55, 0.6);
-  letter-spacing: 1px;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--gold-bright);
+  text-shadow: 0 0 20px rgba(201, 168, 76, 0.3);
   margin-bottom: 0;
 }
 
 .dice-token {
-  width: 140px;
-  height: 140px;
+  width: 150px;
+  height: 150px;
   margin: 1.5rem auto;
   border-radius: 50%;
-  border: 3px solid var(--dnd-accent);
+  border: 2px solid rgba(201, 168, 76, 0.65);
   background:
-    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.22), transparent 45%),
-    linear-gradient(160deg, #4a3520, #150d05);
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.14), transparent 45%),
+    linear-gradient(160deg, #232a38, #10141b);
   display: flex;
   align-items: center;
   justify-content: center;
   box-shadow:
-    0 0 25px rgba(212, 175, 55, 0.25),
-    inset 0 0 22px rgba(0, 0, 0, 0.65);
+    0 0 30px rgba(201, 168, 76, 0.18),
+    inset 0 0 24px rgba(0, 0, 0, 0.6);
+  transition: border-color 0.3s, box-shadow 0.3s;
 }
 
 .dice-face {
-  font-family: 'MedievalSharp', 'Cinzel', serif;
+  font-family: var(--font-display);
   font-size: 3rem;
   font-weight: 700;
   line-height: 1;
-  color: var(--dnd-parchment);
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  color: var(--text);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
 }
 
 /* Le dé roule : secousses, pendant que la valeur défile */
@@ -415,26 +554,26 @@ body {
 }
 
 .dice-rolling .dice-face {
-  color: var(--dnd-light);
+  color: var(--text-muted);
 }
 
 /* Résultat final : vert (réussite) ou rouge (échec) */
 .dice-success {
-  border-color: var(--dnd-green-light);
+  border-color: var(--green);
   box-shadow:
-    0 0 38px rgba(121, 199, 149, 0.5),
+    0 0 42px rgba(111, 207, 151, 0.4),
     inset 0 0 22px rgba(0, 0, 0, 0.55);
   animation: dice-reveal 0.45s ease-out;
 }
 
 .dice-success .dice-face {
-  color: var(--dnd-green-light);
+  color: var(--green);
 }
 
 .dice-failure {
-  border-color: var(--dnd-red-light);
+  border-color: var(--red);
   box-shadow:
-    0 0 38px rgba(224, 120, 140, 0.5),
+    0 0 42px rgba(229, 115, 136, 0.4),
     inset 0 0 22px rgba(0, 0, 0, 0.55);
   animation:
     dice-reveal 0.45s ease-out,
@@ -442,60 +581,23 @@ body {
 }
 
 .dice-failure .dice-face {
-  color: var(--dnd-red-light);
+  color: var(--red);
 }
 
 .dice-detail {
-  color: var(--dnd-light);
+  color: #c9d0dc;
   font-size: 1.05rem;
 }
 
+.dice-detail strong {
+  color: var(--gold-bright);
+}
+
 /* Gain de progression affiché après un jet réussi */
-.dice-gain {
-  color: var(--dnd-green-light);
-  font-weight: bold;
-}
-
-/* === Textes d'information : lisibles sur le fond sombre ===
-   Les classes Bootstrap (form-text, text-muted, text-success…) sont
-   grisées ou trop sombres sur ce thème ; on les remplace. */
-.text-hint {
-  color: var(--dnd-light);
-  font-size: 1rem;
-}
-
-.progress-hint {
-  color: var(--dnd-light);
-  font-size: 1rem;
-  line-height: 1.5;
-}
-
-.progress-hint-warning {
-  color: var(--dnd-red-light);
-  font-weight: bold;
-}
-
-.progress-hint-success {
-  color: var(--dnd-green-light);
-  font-weight: bold;
-}
-
-/* Journal de l'aventure (historique) */
-.adventure-log-title {
-  color: var(--dnd-light);
-  font-weight: bold;
-}
-
-.log-time {
-  color: var(--dnd-light);
-  opacity: 0.75;
-  font-size: 0.85rem;
-}
-
-.log-text {
-  color: var(--dnd-parchment);
-  font-size: 1rem;
-  line-height: 1.6;
+.dice-gain,
+.dice-gain strong {
+  color: var(--green);
+  font-weight: 700;
 }
 
 /* Hauteur réservée : le verdict n'efface pas le reste du modal */
@@ -503,15 +605,15 @@ body {
   min-height: 1.6rem;
   margin-top: 0.5rem;
   margin-bottom: 0;
-  font-weight: bold;
+  font-weight: 700;
 }
 
 .dice-verdict-success {
-  color: var(--dnd-green-light);
+  color: var(--green);
 }
 
 .dice-verdict-failure {
-  color: var(--dnd-red-light);
+  color: var(--red);
 }
 
 @keyframes dice-shake {
@@ -554,4 +656,49 @@ body {
   .dice-failure {
     animation: none;
   }
+}
+
+/* === Textes d'information : lisibles sur fond sombre === */
+
+.text-hint {
+  color: var(--text-muted);
+  font-size: 1rem;
+}
+
+.progress-hint {
+  color: #aab3c2;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.progress-hint-warning {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.progress-hint-success {
+  color: var(--green);
+  font-weight: 700;
+}
+
+/* === Journal de l'aventure (historique) === */
+
+.adventure-log-title {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.log-time {
+  color: var(--text-faint);
+  font-size: 0.85rem;
+}
+
+.log-text {
+  font-family: var(--font-prose);
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.65;
 }

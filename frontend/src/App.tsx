@@ -462,7 +462,8 @@ function App() {
             </li>
             <li className="mb-2">
               <strong>Jet réussi</strong> : la <strong>progression vers
-              l&apos;objectif</strong> avance.
+              l&apos;objectif</strong> avance — et plus la tentative est
+              risquée, plus elle rapporte (jusqu&apos;à +5).
             </li>
             <li className="mb-2">
               <strong>Jet échoué</strong> : la progression ne bouge pas — il

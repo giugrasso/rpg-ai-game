@@ -41,6 +41,12 @@ export function ActionOptions({
               0,
               Math.min(100, baseTarget + modifier)
             )
+            // Reflet de la formule du backend : plus l'option est risquée,
+            // plus elle rapporte de progression en cas de réussite.
+            const gain =
+              option.success_rate <= 0
+                ? 0
+                : 1 + Math.floor((1 - option.success_rate) * 4 + 0.5)
 
             return (
               <div
@@ -59,6 +65,15 @@ export function ActionOptions({
                       <span className="stat-value me-2">
                         Réussite estimée : {effectiveTarget}%
                       </span>
+
+                      {gain > 0 && (
+                        <span
+                          className="badge stat-badge me-1"
+                          title="Progression vers l'objectif gagnée en cas de réussite"
+                        >
+                          +{gain} en cas de réussite
+                        </span>
+                      )}
 
                       {statValue !== undefined && (
                         <span className="badge stat-badge me-1">

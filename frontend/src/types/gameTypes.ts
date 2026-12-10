@@ -75,6 +75,8 @@ export interface DiceRoll {
   stat_value?: number | null
   /** Points ajoutés au seuil de base (négatif = malus), 0 si sans effet. */
   modifier?: number
+  /** Progression vers l'objectif gagnée en cas de réussite (0 = impossible). */
+  gain?: number
 }
 
 export interface HistoryEntry {

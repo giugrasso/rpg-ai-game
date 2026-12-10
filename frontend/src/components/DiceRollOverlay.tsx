@@ -93,6 +93,12 @@ export function DiceRollOverlay({ dice, onFinish }: DiceRollOverlayProps) {
           </p>
         ) : null}
 
+        {!rolling && dice.success && dice.gain ? (
+          <p className="dice-detail mt-2 text-success">
+            +<strong>{dice.gain}</strong> progression vers l&apos;objectif
+          </p>
+        ) : null}
+
         <p
           className={`dice-verdict ${
             rolling ? '' : dice.success ? 'dice-verdict-success' : 'dice-verdict-failure'

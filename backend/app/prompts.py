@@ -53,6 +53,7 @@ Ton JSON doit **toujours** suivre ce schéma :
    - Respecte STRICTEMENT le format requis :
 {AIResponseValidator.model_json_schema()}
    - Les options doivent refléter les conséquences de l'échec (ex: 'Se soigner', 'Fuir', 'Tenter une autre approche')."
+   - Un échec ne fait **pas progresser** vers l'objectif : les joueurs doivent **trouver un moyen de se ressaisir et de revenir sur le chemin**. Propose au moins une option de rattrapage réaliste et contextualisée.
 
 ---
 ### Gestion des Cas Spéciaux

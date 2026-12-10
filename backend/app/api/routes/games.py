@@ -279,8 +279,10 @@ async def play_player_turn(
     actual_player.hp = max(0.0, min(100.0, actual_player.hp + hp_change))
     actual_player.mp = max(0.0, min(100.0, actual_player.mp + mp_change))
     if actual_player.hp <= 0:
+        # PV à 0 : le personnage est hors de combat et la partie est perdue.
         actual_player.alive = False
-        print(f"💀 {actual_player.display_name} est hors de combat !")
+        game.active = False
+        print(f"💀 {actual_player.display_name} est hors de combat : la partie est perdue !")
     await crud.update_player(db, actual_player)
 
     # On place l'option choisie dans l'historique. Le dé est enregistré : le
@@ -322,13 +324,14 @@ async def play_player_turn(
         next_index = (current_index + 1) % len(players_sorted)
         game.current_player_id = players_sorted[next_index].id
 
-    # La progression vers l'objectif avance à chaque tour joué : le dé ne
-    # gouverne que la réussite de l'action (dégâts, mana, narration), pas
-    # l'avancement de l'aventure.
-    game.successed_turns += 1
-    if game.successed_turns >= game.max_successed_turns:
-        game.active = False
-        print("🏁 Objectif atteint : la partie est terminée !")
+    # Conception : la progression vers l'objectif n'avance que sur un jet
+    # réussi — un échec est un revers à surmonter, pas un progrès. À 30/30,
+    # l'objectif est atteint. Une mort (PV <= 0) met fin à la partie.
+    if success and game.active:
+        game.successed_turns += 1
+        if game.successed_turns >= game.max_successed_turns:
+            game.active = False
+            print("🏁 Objectif atteint : la partie est terminée !")
 
     await crud.update_game(db, game)
 
@@ -455,19 +458,22 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
             ) * 100.0
             progression_msg: str = ""
 
-            # On adapte le message de progression en fonction de progression_percents
+            # On adapte le message de progression en fonction de progression_percents :
+            # plus les joueurs approchent de 30/30, plus on demande explicitement au
+            # maître de jeu de les conduire vers le but.
             if progression_percents < 25.0:
-                progression_msg = "Les joueurs sont encore loin de l'objectif !"
+                progression_msg = "Les joueurs sont encore loin de l'objectif."
             elif progression_percents < 50.0:
-                progression_msg = "Grâce aux derniers succès, les joueurs se rapprochent de la mi-chemin l'objectif !"
+                progression_msg = "Les joueurs ont bien progressé, mais l'objectif reste loin : continue à les y conduire."
             elif progression_percents < 75.0:
-                progression_msg = "Grâce aux derniers succès, les joueurs se rapprochent de l'objectif !"
+                progression_msg = "Grâce aux derniers succès, les joueurs se rapprochent de l'objectif : rapproche-les-en un peu plus dans cette scène."
             elif progression_percents < 90.0:
                 progression_msg = (
-                    "Grâce aux derniers succès, les joueurs atteignent l'objectif !"
+                    "Grâce aux derniers succès, les joueurs approchent de "
+                    "l'objectif : rapproche-les nettement du but dans cette scène."
                 )
             else:
-                progression_msg = "Grâce aux derniers succès, les joueurs ont atteint l'objectif et terminent ce scnario !"
+                progression_msg = "Les joueurs sont sur le point d'atteindre l'objectif : conduis-les directement au but, la victoire est à portée."
 
             history_entries = await crud.get_history_by_game(db, game_id)
             messages = []

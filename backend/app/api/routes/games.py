@@ -40,6 +40,9 @@ def _parse_ai_response(raw: str) -> models.AIResponseValidator:
     (« JSON uniquement ci-dessous. », un bloc ```json … ```). On tente donc,
     dans l'ordre : le texte tel quel, le premier objet JSON du texte, puis un
     littéral Python. Sans recours possible, on renvoie une 500 détaillée.
+
+    Une réponse sans aucune option est également rejetée : sans option, le
+    joueur n'aurait plus rien à choisir et la partie serait bloquée.
     """
     candidates = [raw]
 
@@ -50,12 +53,17 @@ def _parse_ai_response(raw: str) -> models.AIResponseValidator:
     last_error: Exception | None = None
     for candidate in candidates:
         try:
-            return models.AIResponseValidator.model_validate_json(candidate)
+            message = models.AIResponseValidator.model_validate_json(candidate)
         except Exception as exc:  # noqa: BLE001 — on tente la candidate suivante
             last_error = exc
+            continue
+        if not message.options:
+            last_error = ValueError("aucune option proposée")
+            continue
+        return message
 
     try:
-        return models.AIResponseValidator.model_validate(ast.literal_eval(raw))
+        message = models.AIResponseValidator.model_validate(ast.literal_eval(raw))
     except Exception as exc:
         raise HTTPException(
             status_code=500,
@@ -64,6 +72,49 @@ def _parse_ai_response(raw: str) -> models.AIResponseValidator:
                 f"(littéral Python : {exc})\nRaw: {raw}"
             ),
         ) from exc
+    if not message.options:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Invalid response format from AI: aucune option proposée\nRaw: {raw}",
+        )
+    return message
+
+
+async def _ask_and_parse(
+    db: AsyncSession, messages: list[dict], attempts: int = 2
+) -> models.AIResponseValidator:
+    """Interroge le maître de jeu et valide sa réponse, avec une relance.
+
+    Les moteurs locaux omettent parfois entièrement le format JSON. On
+    relance alors une fois en rejouant la réponse brute et en exigeant le
+    JSON ; sans recours possible, la 500 détaillée du parseur remonte.
+    """
+    conversation = list(messages)
+    for attempt in range(attempts):
+        raw = await _ask_game_master(db, conversation)
+
+        print(f"Réponse brute de l'IA : {raw}")
+
+        try:
+            return _parse_ai_response(raw)
+        except HTTPException:
+            if attempt == attempts - 1:
+                raise
+            conversation = conversation + [
+                {"role": models.ChatRole.ASSISTANT.value, "content": raw},
+                {
+                    "role": models.ChatRole.USER.value,
+                    "content": (
+                        "Ta réponse n'est pas exploitable : elle doit être un "
+                        "objet JSON comportant au moins une option. Reformate "
+                        "exactement la même réponse au format JSON attendu, "
+                        "en proposant 2 ou 3 options, sans aucun texte hors "
+                        "du JSON."
+                    ),
+                },
+            ]
+
+    raise AssertionError("inatteignable : la boucle lève ou retourne")
 
 
 @router.get("/games", response_model=list[models.Game])
@@ -346,13 +397,9 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
 
             await crud.create_history_entry(db, history_entry)
 
-            raw = await _ask_game_master(
+            ai_message = await _ask_and_parse(
                 db, [{"role": models.ChatRole.USER.value, "content": prompt}]
             )
-
-            print(f"Réponse brute de l'IA : {raw}")
-
-            ai_message = _parse_ai_response(raw)
 
             print(f"Réponse de l'IA : {ai_message}")
 
@@ -417,11 +464,7 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
 
             print(f"Messages pour l'IA : {messages}")
 
-            raw = await _ask_game_master(db, messages)
-
-            print(f"Réponse brute de l'IA : {raw}")
-
-            ai_message = _parse_ai_response(raw)
+            ai_message = await _ask_and_parse(db, messages)
 
             print(f"{ai_message.narration.lower()=}")
             print(f"{history_entries[-1].result.get('narration', '').lower()=}")

@@ -33,6 +33,39 @@ async def _ask_game_master(db: AsyncSession, messages: list[dict]) -> str:
         raise HTTPException(status_code=502, detail=f"Moteur IA : {exc}")
 
 
+def _parse_ai_response(raw: str) -> models.AIResponseValidator:
+    """Valide la réponse du maître de jeu, même bruitée.
+
+    Les moteurs locaux ajoutent parfois du texte autour du JSON
+    (« JSON uniquement ci-dessous. », un bloc ```json … ```). On tente donc,
+    dans l'ordre : le texte tel quel, le premier objet JSON du texte, puis un
+    littéral Python. Sans recours possible, on renvoie une 500 détaillée.
+    """
+    candidates = [raw]
+
+    start, end = raw.find("{"), raw.rfind("}")
+    if start != -1 and end > start:
+        candidates.append(raw[start : end + 1])
+
+    last_error: Exception | None = None
+    for candidate in candidates:
+        try:
+            return models.AIResponseValidator.model_validate_json(candidate)
+        except Exception as exc:  # noqa: BLE001 — on tente la candidate suivante
+            last_error = exc
+
+    try:
+        return models.AIResponseValidator.model_validate(ast.literal_eval(raw))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                f"Invalid response format from AI: {last_error} "
+                f"(littéral Python : {exc})\nRaw: {raw}"
+            ),
+        ) from exc
+
+
 @router.get("/games", response_model=list[models.Game])
 async def get_games(db: AsyncSession = Depends(get_session)):
     return await crud.get_games(db)
@@ -319,14 +352,7 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
 
             print(f"Réponse brute de l'IA : {raw}")
 
-            # Valide la réponse de l'IA
-            try:
-                ai_message = models.AIResponseValidator.model_validate_json(raw)
-            except Exception as e:  # noqa: BLE001 — toute réponse IA invalide doit produire un 500 détaillé
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"Invalid response format from AI: {e}",
-                )
+            ai_message = _parse_ai_response(raw)
 
             print(f"Réponse de l'IA : {ai_message}")
 
@@ -395,20 +421,7 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
 
             print(f"Réponse brute de l'IA : {raw}")
 
-            # Valide la réponse de l'IA
-            try:
-                # tentative JSON classique
-                ai_message = models.AIResponseValidator.model_validate_json(raw)
-            except Exception:  # noqa: BLE001 — on tente un fallback de parsing avant de renoncer
-                try:
-                    # tentative fallback : parser comme dict Python
-                    parsed = ast.literal_eval(raw)  # sécurise un peu l’éval
-                    ai_message = models.AIResponseValidator.model_validate(parsed)
-                except Exception as e:  # noqa: BLE001 — réponse IA invalide même après fallback : 500 détaillé
-                    raise HTTPException(
-                        status_code=500,
-                        detail=f"Invalid response format from AI (after fallback): {e}\nRaw: {raw}",
-                    )
+            ai_message = _parse_ai_response(raw)
 
             print(f"{ai_message.narration.lower()=}")
             print(f"{history_entries[-1].result.get('narration', '').lower()=}")

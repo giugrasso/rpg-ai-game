@@ -243,14 +243,34 @@ async def play_player_turn(
     option_description = chosen_option["description"]
     option_success_rate = chosen_option.get("success_rate", 1.0)
 
-    # Jet de dé : l'option réussit si le jet (% d100) reste sous le seuil
-    target = int(option_success_rate * 100)  # taux de succès en pourcentage
+    # Jet de dé : l'option réussit si le jet (% d100) reste sous le seuil.
+    # Le seuil fixé par le maître de jeu est ajusté par la stat du joueur
+    # liée à l'option : écart à la moyenne (10) doublé, en points de
+    # pourcentage (force 18 → +16, courage 8 → -4).
+    related_stat = chosen_option.get("related_stat")
+    stat_value = actual_player.stats.get(related_stat) if related_stat else None
+    modifier = (stat_value - 10) * 2 if stat_value is not None else 0
+    # Une action jugée impossible (taux nul) reste impossible : aucune stat
+    # ne peut la sauver.
+    if option_success_rate <= 0:
+        modifier = 0
+    base_target = int(option_success_rate * 100)
+    target = max(0, min(100, base_target + modifier))
     roll = randint(1, 100)
     success = roll <= target
-    dice = models.DiceRoll(roll=roll, target=target, success=success)
+    dice = models.DiceRoll(
+        roll=roll,
+        base_target=base_target,
+        target=target,
+        success=success,
+        stat=related_stat if stat_value is not None else None,
+        stat_value=stat_value,
+        modifier=modifier,
+    )
 
     print(
-        f"Player {actual_player.display_name} selected option {option_id}: {option_description} (roll={roll}, target={target}, success={success})"
+        f"Player {actual_player.display_name} selected option {option_id}: {option_description} "
+        f"(roll={roll}, base_target={base_target}, modifier={modifier}, target={target}, success={success})"
     )
 
     # Applique les conséquences de l'option choisie sur le joueur
@@ -264,7 +284,15 @@ async def play_player_turn(
     await crud.update_player(db, actual_player)
 
     # On place l'option choisie dans l'historique. Le dé est enregistré : le
-    # frontend l'anime, et le maître de jeu le découvre via la narration.
+    # frontend l'anime, et le maître de jeu le découvre via la narration
+    # (stat et modificateur inclus, pour qu'il tienne compte de cet ajustement).
+    stat_note = ""
+    if modifier != 0 and related_stat and stat_value is not None:
+        stat_note = (
+            f" (seuil de base {base_target} "
+            f"{'relevé' if modifier > 0 else 'abaissé'} à {target} "
+            f"par {related_stat} {stat_value} : {modifier:+d})"
+        )
     history_entry = models.History(
         game_id=game.id,
         player_id=actual_player.id,
@@ -274,7 +302,7 @@ async def play_player_turn(
             "narration": (
                 f"{actual_player.display_name} choisit l'option {option_id} : "
                 f"{option_description}. Jet de dé : {roll} pour un seuil de "
-                f"{target} — {'réussite !' if success else 'échec...'}"
+                f"{target}{stat_note} — {'réussite !' if success else 'échec...'}"
             ),
             "options": [],
             "dice": dice.model_dump(),

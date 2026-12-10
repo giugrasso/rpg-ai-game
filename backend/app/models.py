@@ -203,13 +203,23 @@ class PlayerTurnSchema(BaseModel):
 class DiceRoll(BaseModel):
     """Jet de dé (% d100) effectué pour tenter une option.
 
-    `target` est le seuil de réussite en pourcentage : le jet réussit si
-    `roll <= target`. Renvoyé au frontend pour animer le dé.
+    `target` est le seuil effectif de réussite en pourcentage : le jet réussit
+    si `roll <= target`. `base_target` est le seuil fixé par le maître de jeu ;
+    il est ajusté par la stat du joueur liée à l'option (écart à la moyenne
+    10, doublé, en points de pourcentage). Renvoyé au frontend pour animer le
+    dé et informer le joueur de l'influence de ses stats.
     """
 
     roll: int = Field(ge=1, le=100)
+    base_target: int = Field(ge=0, le=100)
     target: int = Field(ge=0, le=100)
     success: bool
+    # Stat du joueur prise en compte pour ce jet (null si l'option n'y est
+    # pas liée ou si le joueur ne la possède pas).
+    stat: str | None = None
+    stat_value: int | None = None
+    # Points ajoutés au seuil de base (négatif = malus), 0 si sans effet.
+    modifier: int = 0
 
 
 class PlayerTurnResult(BaseModel):

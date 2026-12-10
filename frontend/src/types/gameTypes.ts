@@ -65,8 +65,16 @@ export interface Option {
 // L'option réussit si `roll <= target`.
 export interface DiceRoll {
   roll: number
+  /** Seuil fixé par le maître de jeu, avant ajustement des stats. */
+  base_target?: number
+  /** Seuil effectif (seuil de base ± modificateur de stat). */
   target: number
   success: boolean
+  /** Stat du joueur prise en compte pour ce jet, si l'option y est liée. */
+  stat?: string | null
+  stat_value?: number | null
+  /** Points ajoutés au seuil de base (négatif = malus), 0 si sans effet. */
+  modifier?: number
 }
 
 export interface HistoryEntry {

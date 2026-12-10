@@ -83,6 +83,16 @@ export function DiceRollOverlay({ dice, onFinish }: DiceRollOverlayProps) {
           <strong>{dice.target}</strong>
         </p>
 
+        {!rolling && dice.stat && dice.modifier ? (
+          <p className="dice-detail mt-2">
+            {dice.stat} <strong>{dice.stat_value}</strong> : seuil de base{' '}
+            {dice.base_target}{' '}
+            {dice.modifier > 0 ? 'relevé' : 'abaissé'} à{' '}
+            <strong>{dice.target}</strong> ({dice.modifier > 0 ? '+' : ''}
+            {dice.modifier})
+          </p>
+        ) : null}
+
         <p
           className={`dice-verdict ${
             rolling ? '' : dice.success ? 'dice-verdict-success' : 'dice-verdict-failure'

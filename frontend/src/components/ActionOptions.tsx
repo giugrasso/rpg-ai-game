@@ -28,6 +28,19 @@ export function ActionOptions({
         <div className="d-grid gap-3">
           {options.map((option) => {
             const statValue = player.stats[option.related_stat]
+            // Reflet de la formule du backend : le seuil de base est ajusté
+            // par la stat liée à l'option (écart à la moyenne 10, doublé,
+            // en points de pourcentage). Une action à taux nul reste
+            // impossible, quelle que soit la stat.
+            const baseTarget = Math.trunc(option.success_rate * 100)
+            const modifier =
+              statValue !== undefined && option.success_rate > 0
+                ? (statValue - 10) * 2
+                : 0
+            const effectiveTarget = Math.max(
+              0,
+              Math.min(100, baseTarget + modifier)
+            )
 
             return (
               <div
@@ -44,12 +57,14 @@ export function ActionOptions({
                   <div className="d-flex justify-content-between align-items-center mt-2">
                     <div className="stat-details">
                       <span className="stat-value me-2">
-                        Réussite estimée : {Math.round(option.success_rate * 100)}%
+                        Réussite estimée : {effectiveTarget}%
                       </span>
 
                       {statValue !== undefined && (
                         <span className="badge stat-badge me-1">
                           {option.related_stat} {statValue}
+                          {modifier !== 0 &&
+                            ` (${modifier > 0 ? '+' : ''}${modifier})`}
                         </span>
                       )}
 

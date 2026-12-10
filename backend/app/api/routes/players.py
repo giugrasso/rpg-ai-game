@@ -41,4 +41,3 @@ async def delete_player(player_id: UUID, db: AsyncSession = Depends(get_session)
     if not player:
         raise HTTPException(status_code=404, detail="Player not found")
     await crud.delete_player(db, player)
-    return None

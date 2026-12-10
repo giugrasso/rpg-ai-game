@@ -13,9 +13,11 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "RPG AI Game"
     PROJECT_VERSION: str = "0.0.1"
 
-    OLLAMA_SERVER: str = "http://ollama:11434"
-    # OLLAMA_MODEL: str = "deepseek-r1:14b" # Exploration (évite les combats et les conflits)
-    OLLAMA_MODEL: str = "gpt-oss:20b" # Version open source de GPT-4 (plus de combats et de conflits)
+    # Moteur IA : toute API compatible OpenAI (OpenAI, vLLM, LM Studio,
+    # llama.cpp server, l'endpoint /v1 d'Ollama...). Voir .env.example à la racine.
+    OPENAI_API_BASE: str = ""  # ex : http://localhost:1234/v1 (doit inclure /v1)
+    OPENAI_API_KEY: str = "EMPTY"  # ignoré par la plupart des moteurs locaux
+    OPENAI_MODEL: str = ""  # ex : gpt-4o-mini, llama-3.2, gpt-oss:20b...
 
     POSTGRES_SERVER: str = "db"  # docker compose service name
     POSTGRES_PORT: int = 5432
@@ -37,4 +39,4 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-print(f">>> Using database at {str(settings.SQLALCHEMY_DATABASE_URI)}")
+print(f">>> Using database at {settings.SQLALCHEMY_DATABASE_URI!s}")

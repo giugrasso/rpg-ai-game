@@ -2,14 +2,34 @@ import ast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from ollama import AsyncClient
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app import crud, models
-from app.core.config import settings
+from app.core.ai import AIEngineError, AIEngineNotConfigured, chat_completion
 from app.core.db import get_session
+from app.prompts import GAME_MASTER_NAME, SYSTEM_PROMPT
 
 router = APIRouter()
+
+
+async def _ask_game_master(db: AsyncSession, messages: list[dict]) -> str:
+    """Appelle le moteur IA (compatible OpenAI) avec le profil game_master.
+
+    Le system prompt du profil (table AIModel) est envoyé à chaque requête ;
+    le profil peut surcharger le modèle par défaut (AIModel.model).
+    """
+    profile = await crud.get_gamemaster_by_name(db, GAME_MASTER_NAME)
+    system_prompt = profile.system_prompt if profile else SYSTEM_PROMPT
+    model = profile.model if profile else None
+
+    try:
+        return await chat_completion(messages, system=system_prompt, model=model)
+    except AIEngineNotConfigured as exc:
+        raise HTTPException(
+            status_code=503, detail=f"Moteur IA non configuré : {exc}"
+        )
+    except AIEngineError as exc:
+        raise HTTPException(status_code=502, detail=f"Moteur IA : {exc}")
 
 
 @router.get("/games", response_model=list[models.Game])
@@ -43,7 +63,6 @@ async def delete_game(game_id: UUID, db: AsyncSession = Depends(get_session)):
     if not game:
         raise HTTPException(status_code=404, detail="Game not found")
     await crud.delete_game(db, game)
-    return None
 
 
 @router.post("/game/{game_id}/roll_initiative", response_model=list[models.Player])
@@ -113,7 +132,7 @@ async def play_player_turn(
     # Récupérer l'option choisie
     option_id = turn_data.option_id
 
-    # On récupère la description de l'option choisie dans l'historique
+    # On récupère l'option choisie dans l'historique
     history_entries = await crud.get_history_by_game(db, game_id)
     if not history_entries:
         raise HTTPException(status_code=404, detail="No history found for this game")
@@ -121,20 +140,18 @@ async def play_player_turn(
     last_entry = history_entries[-1]
 
     options = last_entry.result.get("options", [])
-    option_description = None
-    option_success_rate = None
+    chosen_option = None
 
     for option in options:
         if option.get("id") == option_id:
-            option_description = option.get("description")
-            option_success_rate = option.get("success_rate", 1.0)
+            chosen_option = option
             break
 
-    if not option_description:
+    if not chosen_option or not chosen_option.get("description"):
         raise HTTPException(status_code=400, detail="Invalid option selected")
 
-    if option_success_rate is None:
-        raise HTTPException(status_code=400, detail="Option success rate not found")
+    option_description = chosen_option["description"]
+    option_success_rate = chosen_option.get("success_rate", 1.0)
 
     # Calculer le succès de l'option choisie
     success = True
@@ -147,6 +164,16 @@ async def play_player_turn(
     print(
         f"Player {actual_player.display_name} selected option {option_id}: {option_description} (roll={roll}, success_rate={option_success_rate}, success={success})"
     )
+
+    # Applique les conséquences de l'option choisie sur le joueur
+    hp_change = float(chosen_option.get("health_point_change", 0.0)) * 100
+    mp_change = float(chosen_option.get("mana_point_change", 0.0)) * 100
+    actual_player.hp = max(0.0, min(100.0, actual_player.hp + hp_change))
+    actual_player.mp = max(0.0, min(100.0, actual_player.mp + mp_change))
+    if actual_player.hp <= 0:
+        actual_player.alive = False
+        print(f"💀 {actual_player.display_name} est hors de combat !")
+    await crud.update_player(db, actual_player)
 
     # On place l'option choisie dans l'historique
     history_entry = models.History(
@@ -176,6 +203,9 @@ async def play_player_turn(
     # On incrémente le tour si c'est un succès
     if success:
         game.successed_turns += 1
+        if game.successed_turns >= game.max_successed_turns:
+            game.active = False
+            print("🏁 Objectif atteint : la partie est terminée !")
 
     await crud.update_game(db, game)
 
@@ -271,22 +301,16 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
 
             await crud.create_history_entry(db, history_entry)
 
-            client = AsyncClient(host=settings.OLLAMA_SERVER)
-            response = await client.chat(
-                model="game_master",
-                messages=[{"role": models.ChatRole.USER, "content": prompt}],
-                stream=False,
-                # format=models.AIResponseValidator.model_json_schema(),
+            raw = await _ask_game_master(
+                db, [{"role": models.ChatRole.USER.value, "content": prompt}]
             )
 
-            print(f"Réponse brute de l'IA : {response}")
+            print(f"Réponse brute de l'IA : {raw}")
 
             # Valide la réponse de l'IA
             try:
-                ai_message = models.AIResponseValidator.model_validate_json(
-                    response["message"]["content"]
-                )
-            except Exception as e:
+                ai_message = models.AIResponseValidator.model_validate_json(raw)
+            except Exception as e:  # noqa: BLE001 — toute réponse IA invalide doit produire un 500 détaillé
                 raise HTTPException(
                     status_code=500,
                     detail=f"Invalid response format from AI: {e}",
@@ -335,7 +359,7 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
             history_entries = await crud.get_history_by_game(db, game_id)
             messages = []
             for entry in history_entries:
-                role = entry.action_role
+                role = entry.action_role.value
                 content = entry.result.get("narration", "")
                 if content:
                     # Si c'est le dernier message, on insiste pour que l'IA réponde au format attendu
@@ -355,27 +379,20 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
 
             print(f"Messages pour l'IA : {messages}")
 
-            client = AsyncClient(host=settings.OLLAMA_SERVER)
-            response = await client.chat(
-                model="game_master",
-                messages=messages,
-                stream=False,
-                # format=models.AIResponseValidator.model_json_schema(),
-            )
+            raw = await _ask_game_master(db, messages)
 
-            print(f"Réponse brute de l'IA : {response}")
+            print(f"Réponse brute de l'IA : {raw}")
 
             # Valide la réponse de l'IA
-            raw = response["message"]["content"]
             try:
                 # tentative JSON classique
                 ai_message = models.AIResponseValidator.model_validate_json(raw)
-            except Exception:
+            except Exception:  # noqa: BLE001 — on tente un fallback de parsing avant de renoncer
                 try:
                     # tentative fallback : parser comme dict Python
                     parsed = ast.literal_eval(raw)  # sécurise un peu l’éval
                     ai_message = models.AIResponseValidator.model_validate(parsed)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 — réponse IA invalide même après fallback : 500 détaillé
                     raise HTTPException(
                         status_code=500,
                         detail=f"Invalid response format from AI (after fallback): {e}\nRaw: {raw}",

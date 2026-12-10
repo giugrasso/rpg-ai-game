@@ -7,11 +7,13 @@ authors = [
     {name = "Julien CABERGS",email = "cabergsj@gmail.com"}
 ]
 readme = "README.md"
-requires-python = ">=3.13"
+# SQLModel 0.0.25 ne fonctionne pas sur Python 3.14 (annotations PEP 749) :
+# le Dockerfile cible python:3.13-slim, on verrouille en conséquence.
+requires-python = ">=3.13,<3.14"
 dependencies = [
     "fastapi (>=0.116.1,<0.117.0)",
     "uvicorn (>=0.35.0,<0.36.0)",
-    "ollama (>=0.5.4,<0.6.0)",
+    "openai (>=2.0.0,<3.0.0)",
     "python-dotenv (>=1.1.1,<2.0.0)",
     "requests (>=2.32.5,<3.0.0)",
     "pydantic-settings (>=2.10.1,<3.0.0)",
@@ -20,8 +22,22 @@ dependencies = [
 ]
 
 [tool.poetry]
-packages = [{include = "backend", from = "src"}]
+# Le paquet applicatif est `app` (à la racine de backend/).
+# Sans cette déclaration, `poetry install` (avec root) échoue.
+packages = [{include = "app"}]
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+# Lint : depuis la racine du repo, `ruff check backend/`
+target-version = "py313"
+
+[tool.ruff.lint.flake8-bugbear]
+# `Depends()` dans les signatures de routes est l'idiome FastAPI attendu.
+extend-immutable-calls = ["fastapi.Depends"]
+
+[tool.ruff.lint.per-file-ignores]
+# Scripts de smoke tests CLI : capturer Exception large est volontaire.
+"app/test_backend*.py" = ["BLE001"]

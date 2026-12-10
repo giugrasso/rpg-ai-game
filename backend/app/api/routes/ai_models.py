@@ -37,4 +37,3 @@ async def delete_gamemaster(
     if not gamemaster:
         raise HTTPException(status_code=404, detail="Gamemaster not found")
     await crud.delete_gamemaster(db, gamemaster)
-    return None

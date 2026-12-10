@@ -131,10 +131,9 @@ def main():
             print(f"An unexpected error occurred when playing turn: {e}")
             print("Retrying AI turn...")
 
-    else:
-        if not ai_play_success:
-            print("Failed to play AI turn after multiple attempts. Exiting.")
-            return
+    if not ai_play_success:
+        print("Failed to play AI turn after multiple attempts. Exiting.")
+        return
 
     # Fetch game history
 

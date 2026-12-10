@@ -1,7 +1,5 @@
-from datetime import datetime
-from datetime import timezone as tz
+from datetime import UTC, datetime
 from enum import Enum
-from typing import Dict, List, Optional
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, field_validator
@@ -10,12 +8,17 @@ from sqlmodel import JSON, Column, Field, Relationship, SQLModel
 
 # === Database models ===
 class AIModel(SQLModel, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
+    """Profil de maître de jeu : prompt système + modèle IA optionnel.
+
+    Le prompt système est envoyé à chaque requête au moteur IA (compatible
+    OpenAI), il n'y a plus de modèle "installé" côté serveur comme avec Ollama.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
     name: str
-    base: str
+    model: str | None = Field(default=None)  # override de settings.OPENAI_MODEL
     system_prompt: str
-    created_at: datetime = Field(default_factory=lambda: datetime.now(tz.utc))
-    installed: bool = Field(default=False)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 # --- Scenario and Game Models ---
@@ -36,19 +39,19 @@ class Scenario(SQLModel, table=True):
     context: str
 
     # Relations
-    roles: List["ScenarioRole"] = Relationship(back_populates="scenario")
-    games: List["Game"] = Relationship(back_populates="scenario")
+    roles: list["ScenarioRole"] = Relationship(back_populates="scenario")
+    games: list["Game"] = Relationship(back_populates="scenario")
 
 
 class ScenarioRole(SQLModel, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
-    scenario_id: Optional[UUID] = Field(foreign_key="scenario.id")
+    scenario_id: UUID | None = Field(foreign_key="scenario.id")
     name: str
-    stats: Dict[str, int] = Field(default_factory=dict, sa_column=Column(JSON))
-    description: Optional[str] = None
+    stats: dict[str, int] = Field(default_factory=dict, sa_column=Column(JSON))
+    description: str | None = None
 
     # Relations
-    scenario: Optional[Scenario] = Relationship(back_populates="roles")
+    scenario: Scenario | None = Relationship(back_populates="roles")
 
 
 class Phase(str, Enum):
@@ -63,15 +66,15 @@ class Game(SQLModel, table=True):
     successed_turns: int = 0
     max_successed_turns: int = 30
     active: bool = True
-    current_player_id: Optional[UUID] = None
+    current_player_id: UUID | None = None
     phase: Phase = Field(default=Phase.AI)
-    created_at: datetime = Field(default_factory=lambda: datetime.now(tz.utc))
-    last_updated: datetime = Field(default_factory=lambda: datetime.now(tz.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    last_updated: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     # Relations
-    scenario: Optional[Scenario] = Relationship(back_populates="games")
-    players: List["Player"] = Relationship(back_populates="game")
-    history_entries: List["History"] = Relationship(back_populates="game")
+    scenario: Scenario | None = Relationship(back_populates="games")
+    players: list["Player"] = Relationship(back_populates="game")
+    history_entries: list["History"] = Relationship(back_populates="game")
 
 
 class Player(SQLModel, table=True):
@@ -81,15 +84,15 @@ class Player(SQLModel, table=True):
     initiative: int = 0
     order: int = 0
     alive: bool = True
-    stats: Dict[str, int] = Field(default_factory=dict, sa_column=Column(JSON))
+    stats: dict[str, int] = Field(default_factory=dict, sa_column=Column(JSON))
     hp: float
     mp: float
     position: str = Field(default="start")
     game_id: UUID = Field(foreign_key="game.id")
 
     # Relations
-    game: Optional[Game] = Relationship(back_populates="players")
-    history_entries: List["History"] = Relationship(back_populates="player")
+    game: Game | None = Relationship(back_populates="players")
+    history_entries: list["History"] = Relationship(back_populates="player")
 
 
 class ChatRole(str, Enum):
@@ -101,15 +104,15 @@ class ChatRole(str, Enum):
 class History(SQLModel, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     game_id: UUID = Field(foreign_key="game.id")
-    player_id: Optional[UUID] = Field(default=None, foreign_key="player.id")
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(tz.utc))
+    player_id: UUID | None = Field(default=None, foreign_key="player.id")
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
     action_role: ChatRole
     success: bool = True
-    result: Dict = Field(default_factory=dict, sa_column=Column(JSON))
+    result: dict = Field(default_factory=dict, sa_column=Column(JSON))
 
     # Relations
     game: Game = Relationship(back_populates="history_entries")
-    player: Optional[Player] = Relationship(back_populates="history_entries")
+    player: Player | None = Relationship(back_populates="history_entries")
 
 
 # === Pydantic models (for request/response) ===
@@ -117,7 +120,7 @@ class History(SQLModel, table=True):
 
 class CharacterRoleSchema(BaseModel):
     name: str
-    stats: Dict[str, int]
+    stats: dict[str, int]
     description: str | None = None
 
 
@@ -128,7 +131,7 @@ class ScenarioSchema(BaseModel):
     mode: GameMode
     max_players: int
     context: str
-    roles: List[CharacterRoleSchema]
+    roles: list[CharacterRoleSchema]
 
 
 class Option(BaseModel):
@@ -142,7 +145,7 @@ class Option(BaseModel):
 
 class AIResponseValidator(BaseModel):
     narration: str
-    options: List[Option] = []
+    options: list[Option] = []
 
     @field_validator("options", mode="before")
     def validate_options(cls, v):

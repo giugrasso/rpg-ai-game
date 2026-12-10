@@ -1,10 +1,11 @@
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
 
-from app.core.config import settings
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import sessionmaker
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
+
+from app.core.config import settings
 
 # Async engine
 engine = create_async_engine(
@@ -23,6 +24,6 @@ async def init_db():
 
 
 # Dépendance FastAPI
-async def get_session() -> AsyncGenerator[AsyncSession, None]:
+async def get_session() -> AsyncGenerator[AsyncSession]:
     async with async_session() as session:  # type: ignore
         yield session

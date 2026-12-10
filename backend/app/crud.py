@@ -1,4 +1,4 @@
-from typing import List, Sequence
+from collections.abc import Sequence
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -61,6 +61,12 @@ async def delete_gamemaster(db: AsyncSession, gamemaster: AIModel) -> None:
     await db.commit()
 
 
+async def get_gamemaster_by_name(db: AsyncSession, name: str) -> AIModel | None:
+    """Retrieve a gamemaster profile by its name."""
+    result = await db.execute(select(AIModel).where(AIModel.name == name))
+    return result.scalars().first()
+
+
 # === Scenario CRUD operations ===
 
 
@@ -89,10 +95,10 @@ async def create_scenario(db: AsyncSession, scenario: Scenario) -> Scenario:
 
 
 async def add_roles_to_scenario(
-    db: AsyncSession, scenario_id: UUID, roles: List[CharacterRoleSchema]
-) -> List["ScenarioRole"]:
+    db: AsyncSession, scenario_id: UUID, roles: list[CharacterRoleSchema]
+) -> list["ScenarioRole"]:
     """Add roles to a scenario and return the created roles."""
-    created_roles: List["ScenarioRole"] = []
+    created_roles: list[ScenarioRole] = []
 
     try:
         for role_data in roles:

@@ -1,4 +1,5 @@
 import ast
+from random import randint
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -107,7 +108,9 @@ async def get_game_history(game_id: UUID, db: AsyncSession = Depends(get_session
     return history_entries
 
 
-@router.post("/game/{game_id}/player_turn", response_model=models.Game)
+@router.post(
+    "/game/{game_id}/player_turn", response_model=models.PlayerTurnResult
+)
 async def play_player_turn(
     game_id: UUID,
     turn_data: models.PlayerTurnSchema,
@@ -115,6 +118,9 @@ async def play_player_turn(
 ):
     """
     Joue un tour pour le joueur en cours, en fonction de l'option choisie.
+
+    Un jet de dé (% d100) est lancé contre le taux de réussite de l'option :
+    il est renvoyé avec l'état de la partie pour être animé côté frontend.
     """
     game = await crud.get_game(db, game_id)
     if not game:
@@ -153,16 +159,14 @@ async def play_player_turn(
     option_description = chosen_option["description"]
     option_success_rate = chosen_option.get("success_rate", 1.0)
 
-    # Calculer le succès de l'option choisie
-    success = True
-    from random import randint
-
+    # Jet de dé : l'option réussit si le jet (% d100) reste sous le seuil
+    target = int(option_success_rate * 100)  # taux de succès en pourcentage
     roll = randint(1, 100)
-    option_success_rate = int(option_success_rate * 100)  # Convert to percentage
-    success = roll <= option_success_rate
+    success = roll <= target
+    dice = models.DiceRoll(roll=roll, target=target, success=success)
 
     print(
-        f"Player {actual_player.display_name} selected option {option_id}: {option_description} (roll={roll}, success_rate={option_success_rate}, success={success})"
+        f"Player {actual_player.display_name} selected option {option_id}: {option_description} (roll={roll}, target={target}, success={success})"
     )
 
     # Applique les conséquences de l'option choisie sur le joueur
@@ -175,15 +179,21 @@ async def play_player_turn(
         print(f"💀 {actual_player.display_name} est hors de combat !")
     await crud.update_player(db, actual_player)
 
-    # On place l'option choisie dans l'historique
+    # On place l'option choisie dans l'historique. Le dé est enregistré : le
+    # frontend l'anime, et le maître de jeu le découvre via la narration.
     history_entry = models.History(
         game_id=game.id,
         player_id=actual_player.id,
         action_role=models.ChatRole.USER,
-        success=True,
+        success=success,
         result={
-            "narration": f"{actual_player.display_name} choisit l'option {option_id}: {option_description}. {"C'est un succès !" if success else "Malheureusement, C'est un échec..."}",
+            "narration": (
+                f"{actual_player.display_name} choisit l'option {option_id} : "
+                f"{option_description}. Jet de dé : {roll} pour un seuil de "
+                f"{target} — {'réussite !' if success else 'échec...'}"
+            ),
             "options": [],
+            "dice": dice.model_dump(),
         },
     )
 
@@ -209,7 +219,8 @@ async def play_player_turn(
 
     await crud.update_game(db, game)
 
-    return game
+    # Le dé est ajouté à l'état de la partie pour animation côté frontend
+    return models.PlayerTurnResult(**game.model_dump(), dice=dice)
 
 
 @router.post("/game/{game_id}/ai_turn", response_model=models.Game)

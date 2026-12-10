@@ -195,3 +195,35 @@ class GameSchema(BaseModel):
 
 class PlayerTurnSchema(BaseModel):
     option_id: int
+
+
+class DiceRoll(BaseModel):
+    """Jet de dé (% d100) effectué pour tenter une option.
+
+    `target` est le seuil de réussite en pourcentage : le jet réussit si
+    `roll <= target`. Renvoyé au frontend pour animer le dé.
+    """
+
+    roll: int = Field(ge=1, le=100)
+    target: int = Field(ge=0, le=100)
+    success: bool
+
+
+class PlayerTurnResult(BaseModel):
+    """État de la partie après un tour joueur, augmenté du jet de dé.
+
+    Les champs de `Game` sont repris au premier niveau (le frontend et les
+    smoke tests lisent déjà `phase` / `actual_turn`) ; seul le dé est ajouté.
+    """
+
+    id: UUID
+    scenario_id: UUID
+    actual_turn: int
+    successed_turns: int
+    max_successed_turns: int
+    active: bool
+    current_player_id: UUID | None
+    phase: Phase
+    created_at: datetime
+    last_updated: datetime
+    dice: DiceRoll

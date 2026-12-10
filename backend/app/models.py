@@ -63,6 +63,9 @@ class Game(SQLModel, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     scenario_id: UUID = Field(foreign_key="scenario.id")
     actual_turn: int = 0
+    # Progression vers l'objectif : incrémentée à chaque tour joueur joué,
+    # indépendamment de la réussite du jet de dé. Atteinte de
+    # `max_successed_turns` → la partie se termine.
     successed_turns: int = 0
     max_successed_turns: int = 30
     active: bool = True

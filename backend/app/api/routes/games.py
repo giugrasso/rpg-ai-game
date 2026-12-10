@@ -210,12 +210,13 @@ async def play_player_turn(
         next_index = (current_index + 1) % len(players_sorted)
         game.current_player_id = players_sorted[next_index].id
 
-    # On incrémente le tour si c'est un succès
-    if success:
-        game.successed_turns += 1
-        if game.successed_turns >= game.max_successed_turns:
-            game.active = False
-            print("🏁 Objectif atteint : la partie est terminée !")
+    # La progression vers l'objectif avance à chaque tour joué : le dé ne
+    # gouverne que la réussite de l'action (dégâts, mana, narration), pas
+    # l'avancement de l'aventure.
+    game.successed_turns += 1
+    if game.successed_turns >= game.max_successed_turns:
+        game.active = False
+        print("🏁 Objectif atteint : la partie est terminée !")
 
     await crud.update_game(db, game)
 

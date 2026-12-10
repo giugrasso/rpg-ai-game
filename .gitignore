@@ -76,3 +76,5 @@ ollama/
 # ========================
 *.old
 *.backup
+
+opencode.json*

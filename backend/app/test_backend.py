@@ -118,7 +118,7 @@ def main():
             resp.raise_for_status()
             game_state = resp.json()
             print(
-                f"Turn played. Game is now in phase: {game_state['phase']}, Turn: {game_state['turn']}"
+                f"Turn played. Game is now in phase: {game_state['phase']}, Turn: {game_state['actual_turn']}"
             )
             ai_play_success = True
         except requests.RequestException as e:
@@ -130,6 +130,9 @@ def main():
         except Exception as e:
             print(f"An unexpected error occurred when playing turn: {e}")
             print("Retrying AI turn...")
+        if not ai_play_success:
+            # Sans cet incrément, la boucle tourne à l'infini en cas d'erreur persistante
+            ai_play_success_retry_count += 1
 
     if not ai_play_success:
         print("Failed to play AI turn after multiple attempts. Exiting.")
@@ -180,7 +183,7 @@ def main():
             resp.raise_for_status()
             game_state = resp.json()
             print(
-                f"Player turn played. Game is now in phase: {game_state['phase']}, Turn: {game_state['turn']}"
+                f"Player turn played. Game is now in phase: {game_state['phase']}, Turn: {game_state['actual_turn']}"
             )
         else:
             print("No options available to choose from.")

@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 from uuid import UUID
 
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import selectinload
 from sqlmodel import SQLModel, asc, select
@@ -173,8 +174,14 @@ async def get_game(db: AsyncSession, game_id: UUID) -> Game | None:
 
 
 async def delete_game(db: AsyncSession, game: Game) -> None:
-    """Delete a game from the database."""
-    await db.delete(game)
+    """Delete a game and everything linked to it (history, players)."""
+    game_id = game.id
+    # Les FK game_id sont NOT NULL : en supprimant le jeu directement,
+    # SQLAlchemy tenterait de désocier les enfants (UPDATE ... SET game_id = NULL)
+    # → IntegrityError. On supprime donc d'abord explicitement les entrées liées.
+    await db.execute(delete(History).where(History.game_id == game_id))
+    await db.execute(delete(Player).where(Player.game_id == game_id))
+    await db.execute(delete(Game).where(Game.id == game_id))
     await db.commit()
 
 

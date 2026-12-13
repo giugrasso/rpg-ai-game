@@ -228,6 +228,24 @@ export function playFailure(): void {
 }
 
 /**
+ * Le maître de jeu a terminé son récit : carillon doux et chaud (quinte
+ * ouverte, sine) annonçant que l'histoire est prête à lire. Volontairement
+ * plus feutré que les sons de dé — il accompagne l'apparition du texte.
+ */
+export function playWritingDone(): void {
+  if (muted) return
+  const ac = audioCtx()
+  const dest = out()
+  if (!ac || !dest) return
+  const t0 = ac.currentTime
+  // Quinte ouverte et chaleureuse : D4 (corps) + D5, puis A5 qui répond
+  // une fraction de seconde plus tard (effet « prêt »).
+  tone(ac, dest, { freq: 293.66, start: t0, duration: 0.7, type: 'sine', gain: 0.05 })
+  tone(ac, dest, { freq: 587.33, start: t0, duration: 0.6, type: 'sine', gain: 0.09 })
+  tone(ac, dest, { freq: 880.0, start: t0 + 0.14, duration: 0.9, type: 'sine', gain: 0.08 })
+}
+
+/**
  * État du muet, synchronisé avec le module (pour l'affichage d'un bouton).
  * Renvoie `[muted, setMuted]`.
  */

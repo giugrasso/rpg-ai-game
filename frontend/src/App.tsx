@@ -29,7 +29,7 @@ import {
   Scenario,
   SessionInfo,
 } from './types/gameTypes'
-import { primeAudio, useSfxMute } from './utils/sfx'
+import { playWritingDone, primeAudio, useSfxMute } from './utils/sfx'
 import './App.css'
 
 function errorMessage(err: unknown): string {
@@ -186,12 +186,16 @@ function App() {
   // Jouer le tour du maître de jeu (IA)
   const playAiTurn = async () => {
     if (!game) return
+    // Débloque l'audio (geste utilisateur) pour le carillon de fin de récit.
+    primeAudio()
     try {
       setBusy(true)
       setWriting(true)
       setError(null)
       await GameApi.playAiTurn(game.id)
       await refreshGameState(game.id)
+      // Le récit est chargé : carillon doux annonçant qu'il est prêt.
+      playWritingDone()
     } catch (err) {
       setError('Le maître de jeu n’a pas pu jouer son tour : ' + errorMessage(err))
     } finally {
@@ -220,6 +224,8 @@ function App() {
       setWriting(true)
       await GameApi.playAiTurn(game.id)
       await refreshGameState(game.id)
+      // Le récit est chargé : carillon doux annonçant qu'il est prêt.
+      playWritingDone()
     } catch (err) {
       setError('Erreur lors du tour : ' + errorMessage(err))
     } finally {

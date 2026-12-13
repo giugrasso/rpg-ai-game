@@ -13,6 +13,7 @@ import {
   Row,
   Spinner,
 } from 'react-bootstrap'
+import { AuthApi } from './api/authApi'
 import { GameApi } from './api/gameApi'
 import { ActionOptions } from './components/ActionOptions'
 import { DiceRollOverlay } from './components/DiceRollOverlay'
@@ -25,6 +26,7 @@ import {
   HistoryEntry,
   Player,
   Scenario,
+  SessionInfo,
 } from './types/gameTypes'
 import './App.css'
 
@@ -41,6 +43,12 @@ function App() {
   const [game, setGame] = useState<Game | null>(null)
   const [players, setPlayers] = useState<Player[]>([])
   const [history, setHistory] = useState<HistoryEntry[]>([])
+
+  // Connexion (OIDC) : null tant que l'état n'est pas chargé.
+  const [session, setSession] = useState<SessionInfo | null>(null)
+  // Parties rejouables depuis l'accueil (celles du compte connecté,
+  // ou toutes les parties en mode invité).
+  const [games, setGames] = useState<Game[]>([])
 
   const [initialLoading, setInitialLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -73,17 +81,41 @@ function App() {
   const selectedRole =
     scenario?.roles.find((r) => r.name === selectedRoleName) ?? null
 
-  // Charger les scénarios disponibles au démarrage
+  // Charger les scénarios + l'état de connexion au démarrage. Au retour
+  // d'une connexion OIDC, l'URL porte ?auth=ok|error : on l'affiche puis on
+  // nettoie la barre d'adresse.
   useEffect(() => {
     const init = async () => {
       try {
         setInitialLoading(true)
-        const list = await GameApi.getScenarios()
+        const params = new URLSearchParams(window.location.search)
+        if (params.has('auth')) {
+          if (params.get('auth') === 'error') {
+            setError(
+              "Connexion impossible : l'identification a échoué. Réessayez."
+            )
+          }
+          window.history.replaceState({}, '', window.location.pathname)
+        }
+        const [list, sessionInfo] = await Promise.all([
+          GameApi.getScenarios(),
+          // Non bloquant : sans réponse, on reste en mode invité.
+          AuthApi.getSession().catch(() => null),
+        ])
         setScenarios(list)
+        setSession(sessionInfo)
         if (list.length > 0) {
           setSelectedScenarioId(list[0].id)
           setSelectedRoleName(list[0].roles[0]?.name ?? '')
         }
+        // Les parties rejouables ne sont pas bloquantes au démarrage.
+        GameApi.getGames()
+          .then((gs) =>
+            setGames(
+              [...gs].sort((a, b) => b.last_updated.localeCompare(a.last_updated))
+            )
+          )
+          .catch(() => undefined)
       } catch (err) {
         setError('Impossible de charger les scénarios : ' + errorMessage(err))
       } finally {
@@ -103,6 +135,19 @@ function App() {
     setGame(g)
     setPlayers(ps)
     setHistory(h)
+  }, [])
+
+  // Recharger la liste des parties rejouables (écran d'accueil), de la
+  // plus récente à la plus ancienne.
+  const loadGames = useCallback(async () => {
+    try {
+      const gs = await GameApi.getGames()
+      setGames(
+        [...gs].sort((a, b) => b.last_updated.localeCompare(a.last_updated))
+      )
+    } catch {
+      // liste non bloquante : l'accueil reste utilisable
+    }
   }, [])
 
   // Créer la partie, le joueur, tirer les initiales puis rafraîchir
@@ -176,11 +221,36 @@ function App() {
     }
   }
 
+  // Reprendre une partie existante depuis l'accueil
+  const resumeGame = async (gameId: string) => {
+    try {
+      setBusy(true)
+      setError(null)
+      await refreshGameState(gameId)
+    } catch (err) {
+      setError('Impossible de reprendre la partie : ' + errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Déconnexion : retour en mode invité, recharge des parties visibles
+  const handleLogout = async () => {
+    try {
+      await AuthApi.logout()
+    } catch {
+      // même si la déconnexion échoue, on rafraîchit l'état affiché
+    }
+    setSession((s) => (s ? { ...s, user: null } : s))
+    await loadGames()
+  }
+
   const resetToMenu = () => {
     setGame(null)
     setPlayers([])
     setHistory([])
     setError(null)
+    loadGames()
   }
 
   if (initialLoading) {
@@ -196,7 +266,38 @@ function App() {
   // === Écran d'accueil : choix du scénario et du personnage ===
   if (!game) {
     return (
-      <Container className="mt-5 text-center">
+      <Container className="mt-4 text-center">
+        {/* Barre de connexion (OIDC) : affichée seulement si le backend
+            a un fournisseur d'identité configuré. */}
+        {session?.configured && (
+          <div className="d-flex justify-content-end align-items-center gap-2 mb-3">
+            {session.user ? (
+              <>
+                <span className="auth-chip">
+                  🛡 {session.user.display_name || session.user.email}
+                </span>
+                <Button
+                  variant="outline-warning"
+                  size="sm"
+                  onClick={handleLogout}
+                >
+                  Se déconnecter
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="outline-warning"
+                size="sm"
+                onClick={() => {
+                  window.location.href = AuthApi.loginUrl
+                }}
+              >
+                Se connecter
+              </Button>
+            )}
+          </div>
+        )}
+
         <h2>Bienvenue dans RPG AI Game</h2>
         <p className="text-hint">
           Choisissez un scénario et un personnage pour commencer l&apos;aventure.
@@ -206,6 +307,40 @@ function App() {
           <Alert variant="danger" className="text-start mx-auto" style={{ maxWidth: 560 }}>
             {error}
           </Alert>
+        )}
+
+        {/* Reprendre une partie : celles du compte connecté, ou toutes
+            les parties en mode invité. */}
+        {games.length > 0 && (
+          <Card
+            className="card-glow text-start mx-auto p-3 mb-4"
+            style={{ maxWidth: 560 }}
+          >
+            <h5 className="dnd-title mb-3">Reprendre une partie</h5>
+            {games.map((g) => {
+              const scen = scenarios.find((s) => s.id === g.scenario_id)
+              return (
+                <div key={g.id} className="lobby-item">
+                  <div>
+                    <div className="stat-value">{scen?.name ?? 'Partie'}</div>
+                    <div className="lobby-item-meta">
+                      {g.active
+                        ? `Tour ${g.actual_turn} — progression ${g.successed_turns}/${g.max_successed_turns}`
+                        : 'Partie terminée'}
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={g.active ? 'primary' : 'outline-secondary'}
+                    onClick={() => resumeGame(g.id)}
+                    disabled={busy}
+                  >
+                    {g.active ? 'Continuer' : 'Revoir'}
+                  </Button>
+                </div>
+              )
+            })}
+          </Card>
         )}
 
         {scenarios.length === 0 ? (
@@ -337,7 +472,10 @@ function App() {
         <Container>
           <Navbar.Brand>RPG AI Game</Navbar.Brand>
           <div className="ms-auto d-flex align-items-center gap-2">
-            <Badge bg="secondary">{scenario?.name ?? 'Partie en cours'}</Badge>
+            <Badge bg="secondary">
+              {scenarios.find((s) => s.id === game.scenario_id)?.name ??
+                'Partie en cours'}
+            </Badge>
             <Button
               variant="outline-light"
               size="sm"

@@ -42,6 +42,8 @@ export interface Scenario {
 export interface Game {
   id: string
   scenario_id: string
+  /** Compte propriétaire (OIDC) ; null = partie « invité ». */
+  user_id: string | null
   actual_turn: number
   successed_turns: number
   max_successed_turns: number
@@ -50,6 +52,23 @@ export interface Game {
   phase: GamePhase
   created_at: string
   last_updated: string
+}
+
+// --- Connexion (OIDC) ---
+
+// Compte local rattaché au fournisseur d'identité.
+export interface SessionUser {
+  id: string
+  sub: string
+  email: string | null
+  display_name: string | null
+}
+
+// État de la connexion : l'authentification est-elle configurée côté
+// backend, et quel compte (éventuellement) est connecté ?
+export interface SessionInfo {
+  configured: boolean
+  user: SessionUser | null
 }
 
 export interface Option {

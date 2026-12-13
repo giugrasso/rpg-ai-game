@@ -6,6 +6,8 @@ RPG narratif type D&D : l'IA fait maître de jeu via **tout moteur compatible AP
 
 - `backend/` — FastAPI + SQLModel (async, psycopg3) + Poetry, Python 3.13 (SQLModel 0.0.25 casse sur 3.14, voir `requires-python` dans `backend/pyproject.toml`). Entrée : `app/main.py`.
 - `frontend/` — React 19 + Vite 7 + TS + Bootstrap. Interface de jeu complète (App.tsx + composants `GameBoard`, `PlayerStats`, `ActionOptions`, client API `src/api/gameApi.ts`).
+- `keycloak/` — export du realm OIDC (`realm-export.json`, importé au démarrage par le conteneur `keycloak` du compose).
+- `db/init/` — scripts d'initialisation postgres (création de la base `keycloak` ; exécutés uniquement à la première initialisation du volume).
 - `ia/` — plus de conteneur Ollama. `ia/ollama/` (gitignoré) peut encore contenir des données runtime locales ; ne jamais committer.
 
 ## Commands
@@ -36,6 +38,15 @@ npm run build   # tsc -b && vite build
 - Le system prompt vit dans `app/prompts.py` (prompt MJ en français, schéma JSON inclus).
 - L'IA doit répondre en JSON validé par `models.AIResponseValidator` ; réponse invalide = HTTP 500. Moteur non configuré = HTTP 503 ; moteur injoignable/erreur = HTTP 502.
 - Changer de modèle : éditer `.env` (`OPENAI_MODEL`) puis redémarrer le backend. Le profil `game_master` en base n'a de `model` que si un override a été créé.
+
+## Connexion (OIDC / Keycloak)
+
+- **Keycloak** (conteneur du compose, `quay.io/keycloak/keycloak:26.8`, `start-dev --import-realm`) fournit l'authentification : realm `rpg-ai-game`, client confidentiel `rpg-backend` (authorization code + **PKCE S256**), console d'admin http://localhost:8080/admin (`KEYCLOAK_ADMIN_*` du `.env`).
+- **Facultatif** : sans compte, tout fonctionne en mode invité (comportement historique). Connecté, un compte local (`user`, clé = `sub` OIDC) est créé/upserté à chaque connexion et les parties créées portent `user_id` → l'accueil liste « Reprendre une partie » (parties du compte, ou toutes en invité).
+- Backend : `app/core/auth.py` (découverte, PKCE, échange de code, vérification id_token via JWKS, cookies signés HS256 `SECRET_KEY`) + routes `app/api/routes/auth.py` (`/v1/auth/session|login|callback|logout`). Cookie de session `rpg_session` (7 j, HttpOnly, SameSite=Lax).
+- **Deux URLs vers l'IdP** (`OIDC_ISSUER_URL` publique côté navigateur / `OIDC_INTERNAL_ISSUER_URL` interne au réseau Docker, ex. `keycloak:8080`) : `KC_HOSTNAME: http://localhost:8080` (forme URL complète obligatoire) fait générer à Keycloak des URLs navigateur en `localhost:8080` ; le backend réécrit les URLs serveur via `_internal()`. `OIDC_ISSUER_URL` vide = auth désactivée.
+- Pitfalls : la table `user` + la colonne `game.user_id` exigent `docker compose down -v` (pas de migrations) ; la base `keycloak` est créée par `db/init/00-keycloak.sql` (première initialisation du volume uniquement) ; Keycloak 26 pose ses cookies `AUTH_SESSION_ID`/`KC_RESTART` avec `Secure`+`SameSite=None` sur `http://localhost` (contexte « sûr » pour Chrome/Firefox/Edge, **pas pour Safari** — connus `cookie_not_found` ; les clients HTTP stricts type `requests` doivent relâcher le drapeau) ; le realm export n'accepte pas les champs inconnus (`loginWithOpenId` rejeté en 26.8) ; le formulaire de login KC 26 POSTe sur `login-actions/authenticate` avec le champ caché `credentialId` (sans attribut value).
+- Test E2E du flux complet : `/tmp/opencode/auth_e2e.py` (crée un utilisateur de test via l'API d'admin, enchaîne login → callback → partie rattachée → logout, puis nettoie).
 
 ## Backend pitfalls
 

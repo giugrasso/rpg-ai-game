@@ -487,6 +487,40 @@ h2 {
   margin-bottom: 0.6rem;
 }
 
+/* === Connexion (OIDC) et reprise de partie — écran d'accueil === */
+
+.auth-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--gold-dim);
+  color: var(--gold-bright);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.lobby-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.65rem 0.25rem;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.lobby-item:last-child {
+  border-bottom: none;
+}
+
+.lobby-item-meta {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  margin-top: 0.15rem;
+}
+
 /* === Modales (règles du jeu, dé) === */
 
 .modal-content {

@@ -25,6 +25,32 @@ class Settings(BaseSettings):
     POSTGRES_PASSWORD: str = "gamepass"
     POSTGRES_DB: str = "gamedb"
 
+    # --- Connexion (OIDC) ---
+    # Fournisseur d'identité côté navigateur (issuer public). Vide =
+    # authentification désactivée, le jeu reste en mode invité.
+    # Keycloak (fourni dans le compose) :
+    #   http://localhost:8080/realms/rpg-ai-game
+    OIDC_ISSUER_URL: str = ""
+    # Même issuer, mais joignable depuis le conteneur backend (réseau interne
+    # Docker, ex. http://keycloak:8080/realms/rpg-ai-game). Vide = identique
+    # à OIDC_ISSUER_URL (cas d'un IdP externe ou d'un backend hors Docker).
+    OIDC_INTERNAL_ISSUER_URL: str = ""
+    OIDC_CLIENT_ID: str = "rpg-backend"
+    OIDC_CLIENT_SECRET: str = ""
+    # URL du callback (/v1/auth/callback) déclarée auprès de l'IdP.
+    OIDC_REDIRECT_URI: str = "http://localhost:8000/v1/auth/callback"
+    # Frontend vers lequel rediriger après connexion / déconnexion.
+    FRONTEND_URL: str = "http://localhost:3000"
+    # Clé de signature des cookies de session (openssl rand -hex 32).
+    # Vide = clé aléatoire régénérée à chaque démarrage : les sessions
+    # sont alors perdues au redémarrage du backend.
+    SECRET_KEY: str = ""
+
+    @property
+    def oidc_enabled(self) -> bool:
+        """La connexion (OIDC) est-elle configurée ?"""
+        return bool(self.OIDC_ISSUER_URL)
+
     @computed_field  # type: ignore[prop-decorator]
     @property
     def SQLALCHEMY_DATABASE_URI(self) -> PostgresDsn:

@@ -7,7 +7,9 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app import crud, models
 from app.core.ai import AIEngineError, AIEngineNotConfigured, chat_completion
+from app.core.auth import get_current_user
 from app.core.db import get_session
+from app.models import User
 from app.prompts import GAME_MASTER_NAME, SYSTEM_PROMPT
 
 router = APIRouter()
@@ -118,14 +120,25 @@ async def _ask_and_parse(
 
 
 @router.get("/games", response_model=list[models.Game])
-async def get_games(db: AsyncSession = Depends(get_session)):
-    return await crud.get_games(db)
+async def get_games(
+    db: AsyncSession = Depends(get_session),
+    user: User | None = Depends(get_current_user),
+):
+    """Liste des parties : celles du compte connecté, ou toutes (invité)."""
+    return await crud.get_games(db, user_id=user.id if user else None)
 
 
 @router.post("/game", response_model=models.Game, status_code=201)
-async def create_game(game: models.GameSchema, db: AsyncSession = Depends(get_session)):
+async def create_game(
+    game: models.GameSchema,
+    db: AsyncSession = Depends(get_session),
+    user: User | None = Depends(get_current_user),
+):
+    """Crée une partie ; elle est rattachée au compte connecté s'il y en a un
+    (sinon partie « invité », rattachable plus tard à aucune — mode actuel)."""
     game_obj = models.Game(
         scenario_id=game.scenario_id,
+        user_id=user.id if user else None,
         actual_turn=game.turn,
         active=game.active,
         current_player_id=None,
@@ -135,9 +148,17 @@ async def create_game(game: models.GameSchema, db: AsyncSession = Depends(get_se
 
 
 @router.get("/game/{game_id}", response_model=models.Game)
-async def get_game(game_id: UUID, db: AsyncSession = Depends(get_session)):
+async def get_game(
+    game_id: UUID,
+    db: AsyncSession = Depends(get_session),
+    user: User | None = Depends(get_current_user),
+):
     game = await crud.get_game(db, game_id)
     if not game:
+        raise HTTPException(status_code=404, detail="Game not found")
+    # Une partie rattachée à un compte n'est visible que par son propriétaire
+    # (les parties invité, user_id None, restent accessibles comme avant).
+    if user and game.user_id and game.user_id != user.id:
         raise HTTPException(status_code=404, detail="Game not found")
     return game
 

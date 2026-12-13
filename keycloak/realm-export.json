@@ -1,0 +1,34 @@
+{
+  "realm": "rpg-ai-game",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "accessTokenLifespan": 3600,
+  "ssoSessionMaxLifespan": 28800,
+  "clients": [
+    {
+      "clientId": "rpg-backend",
+      "name": "RPG AI Game (backend)",
+      "description": "Client OIDC confidentiel du backend : authorization code + PKCE (S256).",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "b8ca4f7938557e09e22217b7ebf971d48dbebe4b621d6d2b216880147827dfec",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "http://localhost:8000/v1/auth/callback",
+        "http://localhost:3000/api/v1/auth/callback"
+      ],
+      "webOrigins": [
+        "http://localhost:3000",
+        "http://localhost:8000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ]
+}

@@ -11,8 +11,46 @@ services:
       POSTGRES_DB: gamedb
     volumes:
       - pgdata:/var/lib/postgresql/data
+      # Création de la base Keycloak (première initialisation du volume
+      # uniquement ; sinon `docker compose down -v`).
+      - ./db/init:/docker-entrypoint-initdb.d:ro
     ports:
       - "5432:5432"
+    healthcheck:
+      # -h localhost : TCP uniquement, donc échec tant que l'initialisation
+      # (création des rôles/bases) n'est pas terminée.
+      test: ["CMD-SHELL", "pg_isready -h localhost -U ${POSTGRES_USER:-gameuser} -d ${POSTGRES_DB:-gamedb}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  keycloak:
+    # Fournisseur d'identité (OIDC). Realm « rpg-ai-game » importé au
+    # démarrage ; console d'admin : http://localhost:8080/admin
+    image: quay.io/keycloak/keycloak:26.8
+    restart: always
+    command: start-dev --import-realm --http-port=8080
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloakpass}
+      KC_HTTP_ENABLED: "true"
+      # URLs générées par Keycloak côté navigateur (le backend, lui, joint
+      # le service par son nom interne — voir OIDC_INTERNAL_ISSUER_URL).
+      # Forme URL complète obligatoire : « localhost:8080 » seul est rejeté.
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_STRICT: "false"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
 
   backend:
     build:
@@ -23,8 +61,19 @@ services:
       OPENAI_API_BASE: ${OPENAI_API_BASE:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-EMPTY}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
+      # --- Connexion OIDC (voir .env.example) ---
+      # `${VAR-defaut}` (sans « : ») : la valeur vide explicite désactive
+      # réellement l'authentification au lieu de reprendre le défaut.
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL-http://localhost:8080/realms/rpg-ai-game}
+      OIDC_INTERNAL_ISSUER_URL: ${OIDC_INTERNAL_ISSUER_URL-http://keycloak:8080/realms/rpg-ai-game}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-rpg-backend}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-http://localhost:8000/v1/auth/callback}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      SECRET_KEY: ${SECRET_KEY:-}
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     ports:
       - "8000:8000"
     develop:

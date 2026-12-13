@@ -21,6 +21,23 @@ class AIModel(SQLModel, table=True):
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
+class User(SQLModel, table=True):
+    """Compte local rattaché à un fournisseur d'identité (OIDC).
+
+    Créé à la première connexion d'un « sub » (identifiant subject de
+    l'IdP) ; mis à jour à chaque connexion. Les parties créées par un
+    utilisateur connecté portent son `user_id` et peuvent être reprises
+    depuis n'importe quel appareil.
+    """
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    sub: str = Field(index=True, unique=True)
+    email: str | None = None
+    display_name: str | None = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    last_login: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
 # --- Scenario and Game Models ---
 
 
@@ -62,6 +79,9 @@ class Phase(str, Enum):
 class Game(SQLModel, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     scenario_id: UUID = Field(foreign_key="scenario.id")
+    # Compte propriétaire (OIDC) ; None = partie « invité ». Sert à retrouver
+    # et reprendre une partie après connexion.
+    user_id: UUID | None = Field(default=None, foreign_key="user.id", index=True)
     actual_turn: int = 0
     # Progression vers l'objectif : n'avance que sur un jet de dé réussi
     # (un échec est un revers à surmonter). `max_successed_turns` atteint →
@@ -169,6 +189,25 @@ class ScenarioResponse(BaseModel):
     max_players: int
     context: str
     roles: list[ScenarioRoleResponse]
+
+
+class SessionUser(BaseModel):
+    """Compte connecté tel que renvoyé par l'API."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    sub: str
+    email: str | None = None
+    display_name: str | None = None
+
+
+class SessionInfo(BaseModel):
+    """État de la connexion : l'authentification est-elle disponible, et
+    quel compte (éventuellement) est connecté ?"""
+
+    configured: bool
+    user: SessionUser | None = None
 
 
 class Option(BaseModel):

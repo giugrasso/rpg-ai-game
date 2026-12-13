@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import delete
@@ -15,6 +16,7 @@ from app.models import (
     Player,
     Scenario,
     ScenarioRole,
+    User,
 )
 
 # === Database management ===
@@ -144,12 +146,56 @@ async def delete_scenario(db: AsyncSession, scenario: Scenario) -> None:
 # === Game CRUD operations ===
 
 
-async def get_games(db: AsyncSession) -> Sequence[Game]:
-    """Retrieve all games with their scenarios."""
-    result = await db.execute(
-        select(Game).options(selectinload(Game.scenario))  # type: ignore
-    )
+async def get_games(
+    db: AsyncSession, user_id: UUID | None = None
+) -> Sequence[Game]:
+    """Récupérer les parties avec leur scénario.
+
+    `user_id` renseigné : uniquement les parties de ce compte. Sinon :
+    toutes les parties (mode invité, comportement historique).
+    """
+    query = select(Game).options(selectinload(Game.scenario))  # type: ignore
+    if user_id is not None:
+        query = query.where(Game.user_id == user_id)
+    result = await db.execute(query)
     return result.scalars().all()
+
+
+# === Users (comptes OIDC) ===
+
+
+async def get_user_by_id(db: AsyncSession, user_id: UUID) -> User | None:
+    """Récupérer un compte par son identifiant local."""
+    result = await db.execute(select(User).where(User.id == user_id))
+    return result.scalar_one_or_none()
+
+
+async def get_user_by_sub(db: AsyncSession, sub: str) -> User | None:
+    """Récupérer un compte par son identifiant « subject » chez l'IdP."""
+    result = await db.execute(select(User).where(User.sub == sub))
+    return result.scalar_one_or_none()
+
+
+async def upsert_oidc_user(
+    db: AsyncSession,
+    *,
+    sub: str,
+    email: str | None,
+    display_name: str | None,
+) -> User:
+    """Créer ou rafraîchir le compte local d'un utilisateur OIDC connecté."""
+    user = await get_user_by_sub(db, sub)
+    now = datetime.now(UTC)
+    if user is None:
+        user = User(sub=sub, email=email, display_name=display_name, last_login=now)
+        db.add(user)
+    else:
+        user.email = email
+        user.display_name = display_name
+        user.last_login = now
+    await db.commit()
+    await db.refresh(user)
+    return user
 
 
 async def create_game(db: AsyncSession, game: Game) -> Game:

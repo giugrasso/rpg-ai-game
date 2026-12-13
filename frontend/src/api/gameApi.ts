@@ -54,6 +54,11 @@ export const GameApi = {
     return post<Game>(`${API_BASE}/game`, { scenario_id: scenarioId })
   },
 
+  // Parties visibles : celles du compte connecté, ou toutes (mode invité)
+  async getGames(): Promise<Game[]> {
+    return handleResponse<Game[]>(await fetch(`${API_BASE}/games`))
+  },
+
   // Récupérer l'état d'une partie (scalar fields seulement)
   async getGame(gameId: string): Promise<Game> {
     return handleResponse<Game>(await fetch(`${API_BASE}/game/${gameId}`))

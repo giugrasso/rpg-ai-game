@@ -480,6 +480,13 @@ h2 {
   color: var(--text);
 }
 
+/* Aperçu du personnage à la sélection (écran d'accueil) */
+.role-preview-desc {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  margin-bottom: 0.6rem;
+}
+
 /* === Modales (règles du jeu, dé) === */
 
 .modal-content {

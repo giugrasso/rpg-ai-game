@@ -70,6 +70,8 @@ function App() {
   }, [])
 
   const scenario = scenarios.find((s) => s.id === selectedScenarioId) ?? null
+  const selectedRole =
+    scenario?.roles.find((r) => r.name === selectedRoleName) ?? null
 
   // Charger les scénarios disponibles au démarrage
   useEffect(() => {
@@ -246,6 +248,29 @@ function App() {
                     ))}
                   </Form.Select>
                 </Form.Group>
+
+                {/* Aperçu du personnage choisi : description et statistiques */}
+                {selectedRole && (
+                  <div className="stats-container text-start mb-3">
+                    <div className="d-flex justify-content-between align-items-baseline mb-1">
+                      <span className="stat-name">Personnage choisi</span>
+                      <span className="stat-value" style={{ fontSize: '1.05rem' }}>
+                        {selectedRole.name}
+                      </span>
+                    </div>
+                    {selectedRole.description && (
+                      <p className="role-preview-desc">{selectedRole.description}</p>
+                    )}
+                    {Object.entries(selectedRole.stats).map(([stat, value]) => (
+                      <div key={stat} className="stat-item">
+                        <span className="stat-name">
+                          {stat.charAt(0).toUpperCase() + stat.slice(1)}
+                        </span>
+                        <span className="stat-value">{value}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 <Form.Group className="mb-3" controlId="playerName">
                   <Form.Label>Nom du joueur</Form.Label>

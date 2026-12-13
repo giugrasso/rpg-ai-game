@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 export type NarrationState = 'idle' | 'playing' | 'paused'
 
@@ -42,6 +42,32 @@ export function splitIntoSegments(text: string, maxLen = 110): string[] {
   return segments
 }
 
+const VOICE_STORAGE_KEY = 'rpg-narration-voice'
+
+/**
+ * Score d'une voix pour un choix automatique « immersif » : une voix
+ * française avant tout, puis les voix neuronales (« Natural » / « Online » /
+ * « Neural »), nettement moins robotiques que les voix de bureau classiques.
+ */
+function scoreVoice(voice: SpeechSynthesisVoice): number {
+  const name = voice.name.toLowerCase()
+  let score = 0
+  if (voice.lang.toLowerCase().startsWith('fr')) score += 100
+  if (
+    name.includes('natural') ||
+    name.includes('online') ||
+    name.includes('neural')
+  ) {
+    score += 50
+  }
+  return score
+}
+
+/** Trie les voix : meilleures (françaises + neuronales) en premier. */
+function sortVoices(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
+  return [...voices].sort((a, b) => scoreVoice(b) - scoreVoice(a))
+}
+
 /**
  * Lecture vocale d'une narration via la Web Speech API (synthèse du
  * navigateur, aucun service externe) : lecture, pause/reprise, réécoute.
@@ -49,6 +75,10 @@ export function splitIntoSegments(text: string, maxLen = 110): string[] {
  * Le texte est découpé en segments énoncés à la suite ; `play` repart
  * toujours depuis le début (réécoute), `stop` interrompt. Une nouvelle
  * narration (changement de `text`) arrête la lecture en cours.
+ *
+ * Le choix de la voix est automatique (française + neuronale de préférence)
+ * mais surchargeable via `selectVoice` ; la sélection est mémorisée
+ * (localStorage) et s'applique immédiatement si une lecture est en cours.
  */
 export function useNarrationAudio(text: string | undefined) {
   const supported = 'speechSynthesis' in window
@@ -56,29 +86,47 @@ export function useNarrationAudio(text: string | undefined) {
   const [state, setState] = useState<NarrationState>('idle')
   const [segmentIndex, setSegmentIndex] = useState(0)
   const [segmentCount, setSegmentCount] = useState(0)
-  const [voicesReady, setVoicesReady] = useState(false)
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
+  const [voiceURI, setVoiceURI] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(VOICE_STORAGE_KEY)
+    } catch {
+      return null
+    }
+  })
 
   const segmentsRef = useRef<string[]>([])
   const indexRef = useRef(0)
   const stoppedRef = useRef(true)
   const voiceRef = useRef<SpeechSynthesisVoice | null>(null)
 
-  // Voix française de préférence ; la liste des voix se charge de façon
-  // asynchrone (événement `voiceschanged`, notamment sous Chrome).
+  // Chargement asynchrone des voix (Chrome/Edge déclenchent `voiceschanged`).
   useEffect(() => {
     if (!supported) return
     const synth = window.speechSynthesis
-    const pick = () => {
-      const voices = synth.getVoices()
-      if (voices.length === 0) return
-      voiceRef.current =
-        voices.find((v) => v.lang.toLowerCase().startsWith('fr')) ?? voices[0]
-      setVoicesReady(true)
+    const load = () => {
+      const list = synth.getVoices()
+      if (list.length > 0) setVoices(sortVoices(list))
     }
-    pick()
-    synth.addEventListener('voiceschanged', pick)
-    return () => synth.removeEventListener('voiceschanged', pick)
+    load()
+    synth.addEventListener('voiceschanged', load)
+    return () => synth.removeEventListener('voiceschanged', load)
   }, [supported])
+
+  // Voix effective : le choix de l'utilisateur s'il existe toujours, sinon
+  // la meilleure voix auto (voices[0], déjà triée).
+  const effectiveVoice = useMemo(() => {
+    if (voices.length === 0) return null
+    const chosen = voiceURI
+      ? voices.find((v) => v.voiceURI === voiceURI)
+      : undefined
+    return chosen ?? voices[0]
+  }, [voices, voiceURI])
+
+  // Garde la référence à jour pour la boucle de lecture (synchrone).
+  useEffect(() => {
+    voiceRef.current = effectiveVoice
+  }, [effectiveVoice])
 
   const stop = useCallback(() => {
     if (!supported) return
@@ -111,8 +159,9 @@ export function useNarrationAudio(text: string | undefined) {
         }
         setSegmentIndex(i + 1)
         const utterance = new SpeechSynthesisUtterance(segments[i])
-        utterance.lang = voiceRef.current?.lang ?? 'fr-FR'
-        if (voiceRef.current) utterance.voice = voiceRef.current
+        const voice = voiceRef.current
+        utterance.lang = voice?.lang ?? 'fr-FR'
+        if (voice) utterance.voice = voice
         utterance.onend = () => {
           if (stoppedRef.current) return
           indexRef.current += 1
@@ -158,6 +207,32 @@ export function useNarrationAudio(text: string | undefined) {
     setState('playing')
   }, [supported])
 
+  /**
+   * Change la voix : mémorise le choix et, si une lecture est en cours
+   * (ou en pause), repart immédiatement du début avec la nouvelle voix —
+   * l'utilisateur entend aussitôt le rendu.
+   */
+  const selectVoice = useCallback(
+    (uri: string | null) => {
+      setVoiceURI(uri)
+      try {
+        if (uri) localStorage.setItem(VOICE_STORAGE_KEY, uri)
+        else localStorage.removeItem(VOICE_STORAGE_KEY)
+      } catch {
+        /* localStorage indisponible : le choix ne survivra pas au rechargement */
+      }
+
+      // Référence mise à jour de façon synchrone pour un redémarrage immédiat.
+      const chosen = uri ? voices.find((v) => v.voiceURI === uri) : undefined
+      voiceRef.current = chosen ?? voices[0] ?? null
+
+      if (supported && segmentsRef.current.length > 0 && state !== 'idle') {
+        speakFrom(0)
+      }
+    },
+    [voices, supported, speakFrom, state]
+  )
+
   // Nouvelle narration : on arrête la lecture précédente (le lecteur
   // repartira de zéro — réécoute complète du nouveau texte).
   useEffect(() => {
@@ -178,7 +253,9 @@ export function useNarrationAudio(text: string | undefined) {
     state,
     segmentIndex,
     segmentCount,
-    voicesReady,
+    voices,
+    voiceURI,
+    selectVoice,
     play,
     pause,
     resume,

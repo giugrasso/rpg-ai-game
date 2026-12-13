@@ -2,43 +2,45 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 export type NarrationState = 'idle' | 'playing' | 'paused'
 
-/**
- * Découpe un texte en segments assez courts pour une lecture vocale fiable.
- *
- * Les moteurs de synthèse du navigateur interrompent les énoncés trop longs
- * (notamment Chrome) : chaque segment reste donc bien sous cette limite.
- * Les phrases sont préservées ; un fragment plus long que `maxLen` est coupé
- * sur une virgule ou une espace.
- */
-export function splitIntoSegments(text: string, maxLen = 110): string[] {
-  // Fragments atomiques : phrases (ponctuation forte ou saut de ligne),
-  // puis coupes internes si une phrase dépasse maxLen.
-  const atoms: string[] = []
-  for (const sentence of text.split(/(?<=[.!?…])\s+|\n+/)) {
-    let rest = sentence
-    while (rest.length > maxLen) {
-      let cut = rest.lastIndexOf(',', maxLen)
-      if (cut < maxLen / 2) cut = rest.lastIndexOf(' ', maxLen)
-      if (cut <= 0) cut = maxLen
-      atoms.push(rest.slice(0, cut + 1).trim())
-      rest = rest.slice(cut + 1)
-    }
-    if (rest.trim()) atoms.push(rest.trim())
-  }
+// Longueur au-delà de laquelle un énoncé risque d'être coupé par le moteur
+// (~15 s de parole) : au-delà, on active le garde-fou pause()/resume().
+const LONG_UTTERANCE_CHARS = 250
+// Intervalle du garde-fou : sous la limite des ~15 s des moteurs vulnérables.
+const KEEPALIVE_INTERVAL_MS = 12000
+// Paragraphes lus tels quels ; au-delà, on découpe aux frontières de phrases.
+const MAX_PARAGRAPH_CHARS = 600
 
-  // Réassemblage : chaque segment reste sous maxLen.
+/**
+ * Découpe la narration en unités de lecture : chaque **paragraphe** devient
+ * un segment énoncé d'un seul tenant, pour que le narrateur le lise d'une
+ * traite (prosodie naturelle, sans coupure en milieu de phrase).
+ *
+ * Un paragraphe très long (> `maxLen`) est regroupé par **phrases complètes**
+ * (jamais coupé en plein milieu) en segments restant sous `maxLen`.
+ */
+export function splitIntoSegments(text: string, maxLen = MAX_PARAGRAPH_CHARS): string[] {
   const segments: string[] = []
-  let current = ''
-  for (const atom of atoms) {
-    const candidate = current ? `${current} ${atom}` : atom
-    if (candidate.length > maxLen) {
-      if (current) segments.push(current)
-      current = atom
-    } else {
-      current = candidate
+  for (const block of text.split(/\n\s*\n/)) {
+    const paragraph = block.trim()
+    if (!paragraph) continue
+    if (paragraph.length <= maxLen) {
+      segments.push(paragraph)
+      continue
     }
+    // Paragraphe très long : on regroupe des phrases entières.
+    const sentences = paragraph.split(/(?<=[.!?…])\s+/)
+    let current = ''
+    for (const sentence of sentences) {
+      const candidate = current ? `${current} ${sentence}` : sentence
+      if (current && candidate.length > maxLen) {
+        segments.push(current)
+        current = sentence
+      } else {
+        current = candidate
+      }
+    }
+    if (current) segments.push(current)
   }
-  if (current) segments.push(current)
   return segments
 }
 
@@ -72,9 +74,13 @@ function sortVoices(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
  * Lecture vocale d'une narration via la Web Speech API (synthèse du
  * navigateur, aucun service externe) : lecture, pause/reprise, réécoute.
  *
- * Le texte est découpé en segments énoncés à la suite ; `play` repart
- * toujours depuis le début (réécoute), `stop` interrompt. Une nouvelle
- * narration (changement de `text`) arrête la lecture en cours.
+ * Le texte est découpé paragraphe par paragraphe (`splitIntoSegments`) ;
+ * `play` repart toujours depuis le début (réécoute), `stop` interrompt. Une
+ * nouvelle narration (changement de `text`) arrête la lecture en cours.
+ *
+ * Un garde-fou `pause()`/`resume()` (toutes les ~12 s) maintient vivants les
+ * énoncés longs, contre la coupure à ~15 s de certains moteurs ; il ne
+ * s'active que pour les segments longs et respecte une pause utilisateur.
  *
  * Le choix de la voix est automatique (française + neuronale de préférence)
  * mais surchargeable via `selectVoice` ; la sélection est mémorisée
@@ -99,6 +105,8 @@ export function useNarrationAudio(text: string | undefined) {
   const indexRef = useRef(0)
   const stoppedRef = useRef(true)
   const voiceRef = useRef<SpeechSynthesisVoice | null>(null)
+  const userPausedRef = useRef(false)
+  const keepaliveRef = useRef<number | null>(null)
 
   // Chargement asynchrone des voix (Chrome/Edge déclenchent `voiceschanged`).
   useEffect(() => {
@@ -128,20 +136,31 @@ export function useNarrationAudio(text: string | undefined) {
     voiceRef.current = effectiveVoice
   }, [effectiveVoice])
 
+  const clearKeepalive = useCallback(() => {
+    if (keepaliveRef.current !== null) {
+      window.clearInterval(keepaliveRef.current)
+      keepaliveRef.current = null
+    }
+  }, [])
+
   const stop = useCallback(() => {
     if (!supported) return
     stoppedRef.current = true
+    userPausedRef.current = false
+    clearKeepalive()
     window.speechSynthesis.cancel()
     setState('idle')
     setSegmentIndex(0)
-  }, [supported])
+  }, [supported, clearKeepalive])
 
   const speakFrom = useCallback(
     (index: number) => {
       if (!supported) return
       const synth = window.speechSynthesis
       synth.cancel()
+      clearKeepalive()
       stoppedRef.current = false
+      userPausedRef.current = false
       const segments = segmentsRef.current
       indexRef.current = index
       setSegmentCount(segments.length)
@@ -153,21 +172,40 @@ export function useNarrationAudio(text: string | undefined) {
         const i = indexRef.current
         if (i >= segments.length) {
           // Fin de la narration.
+          clearKeepalive()
           setState('idle')
           setSegmentIndex(0)
           return
         }
         setSegmentIndex(i + 1)
-        const utterance = new SpeechSynthesisUtterance(segments[i])
+        const segment = segments[i]
+        const utterance = new SpeechSynthesisUtterance(segment)
         const voice = voiceRef.current
         utterance.lang = voice?.lang ?? 'fr-FR'
         if (voice) utterance.voice = voice
+
+        // Garde-fou : seul un énoncé long (~15 s+) a besoin de rester vivant.
+        utterance.onstart = () => {
+          if (segment.length <= LONG_UTTERANCE_CHARS) return
+          clearKeepalive()
+          keepaliveRef.current = window.setInterval(() => {
+            if (stoppedRef.current || userPausedRef.current) return
+            try {
+              synth.pause()
+              synth.resume()
+            } catch {
+              /* moteur réticent : on ignore */
+            }
+          }, KEEPALIVE_INTERVAL_MS)
+        }
         utterance.onend = () => {
+          clearKeepalive()
           if (stoppedRef.current) return
           indexRef.current += 1
           speakNext()
         }
         utterance.onerror = (event: SpeechSynthesisErrorEvent) => {
+          clearKeepalive()
           // « interrupted » / « canceled » : normaux lors d'un arrêt ou
           // d'une réécoute (l'énoncé en cours est annulé).
           if (event.error === 'interrupted' || event.error === 'canceled') {
@@ -184,7 +222,7 @@ export function useNarrationAudio(text: string | undefined) {
         if (!stoppedRef.current) speakNext()
       }, 60)
     },
-    [supported]
+    [supported, clearKeepalive]
   )
 
   const play = useCallback(() => {
@@ -197,12 +235,14 @@ export function useNarrationAudio(text: string | undefined) {
 
   const pause = useCallback(() => {
     if (!supported) return
+    userPausedRef.current = true
     window.speechSynthesis.pause()
     setState('paused')
   }, [supported])
 
   const resume = useCallback(() => {
     if (!supported) return
+    userPausedRef.current = false
     window.speechSynthesis.resume()
     setState('playing')
   }, [supported])
@@ -244,6 +284,7 @@ export function useNarrationAudio(text: string | undefined) {
     if (!supported) return
     return () => {
       stoppedRef.current = true
+      if (keepaliveRef.current !== null) window.clearInterval(keepaliveRef.current)
       window.speechSynthesis.cancel()
     }
   }, [supported])

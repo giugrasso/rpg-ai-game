@@ -68,6 +68,7 @@ npm run build   # tsc -b && vite build
 ## Frontend notes
 
 - `gameApi.ts` appelle `/api/v1/*` ; en prod, nginx strip le préfixe `/api/` et proxy vers `backend:8000` (`frontend/nginx/nginx-default.conf`). En dev Vite (:5173), il faut un proxy `/api` vers le backend ou passer par le conteneur — CORS backend autorisé pour :3000 et :5173.
+- **Narration vocale** (`components/NarrationPlayer.tsx` + `hooks/useNarrationAudio.ts`) : lecture de la dernière narration via la **Web Speech API** du navigateur (`speechSynthesis`) — aucun service TTS, aucune infra. Le hook découpe le texte en segments courts (`splitIntoSegments`, ~110 caractères, coupe sur virgule/espace) car les moteurs Chrome interrompent les énoncés trop longs ; voix `fr-*` de préférence (liste asynchrone, événement `voiceschanged`). Contrôles : Écouter / Pause-Reprendre / Arrêter / Réécouter (repart de zéro). Le lecteur se masque si `speechSynthesis` est indisponible ; la pulse est désactivée sous `prefers-reduced-motion`. Une nouvelle narration stoppe la lecture en cours.
 - Le build arg `VITE_API_URL` a été retiré du Dockerfile (jamais utilisé dans le code).
 - No test framework configured.
 

@@ -1,5 +1,6 @@
 import { Badge, Card } from 'react-bootstrap'
 import { Game, HistoryEntry } from '../types/gameTypes'
+import { NarrationPlayer } from './NarrationPlayer'
 
 interface GameBoardProps {
   game: Game
@@ -38,6 +39,8 @@ export function GameBoard({ game, history }: GameBoardProps) {
         <div className="parchment-effect narration-text p-3 mb-3">
           {lastNarration || "La partie va commencer..."}
         </div>
+
+        <NarrationPlayer text={lastNarration} />
 
         {logEntries.length > 0 && (
           <>

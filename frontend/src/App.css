@@ -196,6 +196,42 @@ h2 {
   color: var(--text);
 }
 
+/* === Lecteur vocal de la narration === */
+
+.narration-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.narration-live {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--gold-bright);
+  animation: narration-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes narration-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .narration-live {
+    animation: none;
+    opacity: 0.8;
+  }
+}
+
 /* === Boutons === */
 
 .btn {

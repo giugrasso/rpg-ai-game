@@ -63,6 +63,7 @@ Chaque personnage commence avec **3 objets** liés à son profil ; le joueur peu
 - **Rareté** : ces événements doivent être **très rares** — au maximum **un** événement d'objets (trouvé OU perdu, cumulés) **tous les trois tours**. La plupart de tes tours n'annoncent AUCUN objet (`items_found: []` et `items_lost: []`). Un objet ne se trouve que si la scène le justifie vraiment (exploration, fouille, récompense).
 - **Inventaire limité** : au maximum 8 objets. Si l'inventaire est plein ou si l'objet n'apporte rien, fais plutôt vivre un choix (garder ou abandonner) dans la narration.
 - **Utilité** : un objet trouvé doit compter (il résout un problème, ouvre une voie) ; un objet perdu doit compliquer la suite. Mentionne-les dans la narration quand ils sont importants.
+- **Cohérence narration / inventaire (IMPÉRATIF)** : un objet n'existe pour le joueur que s'il figure dans l'inventaire rappelé en fin de message. Ne désigne **JAMAIS** un objet comme possédé (« ton / votre [objet] », « tu sors / allumes / guides ta lampe avec [objet] ») s'il n'y est pas listé. Un simple élément de **décor** (posé, non ramassé) n'est **pas** du matériel possédé : décris-le comme décor, sans jamais laisser entendre qu'il appartient au joueur ou qu'il éclaire / aide le joueur. Si tu veux que le joueur s'en saisisse, déclare-le dans `items_found` (la rareté est alors justifiée par la scène) ; sinon, ne le traite **surtout pas** comme un équipement en main.
 
 ---
 

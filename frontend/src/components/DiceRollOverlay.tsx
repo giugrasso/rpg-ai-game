@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Modal } from 'react-bootstrap'
 import { DiceRoll } from '../types/gameTypes'
+import { playFailure, playRoll, playSuccess } from '../utils/sfx'
 
 // Durée de la phase « le dé roule », puis du résultat affiché.
 const ROLL_MS = 1600
@@ -31,6 +32,10 @@ export function DiceRollOverlay({ dice, onFinish }: DiceRollOverlayProps) {
     ).matches
     const rollMs = reduceMotion ? 0 : ROLL_MS
 
+    // Cliquetis du dé qui roule (sauté si animation réduite : pas de phase
+    // de roule, le résultat s'affiche immédiatement).
+    if (rollMs > 0) playRoll()
+
     let flicker: ReturnType<typeof setInterval> | undefined
     if (rollMs > 0) {
       flicker = setInterval(() => {
@@ -42,6 +47,9 @@ export function DiceRollOverlay({ dice, onFinish }: DiceRollOverlayProps) {
       if (flicker !== undefined) clearInterval(flicker)
       setFace(dice.roll)
       setRolling(false)
+      // Retour sonore de la résolution : arpège lumineux ou chute sourde.
+      if (dice.success) playSuccess()
+      else playFailure()
     }, rollMs)
 
     const finish = setTimeout(onFinish, rollMs + RESULT_MS)

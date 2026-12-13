@@ -29,6 +29,7 @@ import {
   Scenario,
   SessionInfo,
 } from './types/gameTypes'
+import { primeAudio, useSfxMute } from './utils/sfx'
 import './App.css'
 
 function errorMessage(err: unknown): string {
@@ -61,6 +62,9 @@ function App() {
 
   // Fenêtre « Comment se joue la partie ? » (dynamique de progression).
   const [showRules, setShowRules] = useState(false)
+
+  // Effets sonores du jet de dé : coupure mémorisée (bouton de la navbar).
+  const [sfxMuted, setSfxMuted] = useSfxMute()
 
   // Jet de dé en cours d'animation (null = aucune animation affichée)
   const [dice, setDice] = useState<DiceRoll | null>(null)
@@ -199,6 +203,9 @@ function App() {
   // Tour du joueur : option choisie → jet de dé animé → tour de l'IA
   const chooseOption = async (optionId: number) => {
     if (!game || busy) return
+    // Débloque l'audio (geste utilisateur) pour que le dé et la résolution
+    // de l'option puissent émettre leur son.
+    primeAudio()
     try {
       setBusy(true)
       setError(null)
@@ -479,6 +486,23 @@ function App() {
               {scenarios.find((s) => s.id === game.scenario_id)?.name ??
                 'Partie en cours'}
             </Badge>
+            <Button
+              variant="outline-light"
+              size="sm"
+              onClick={() => setSfxMuted(!sfxMuted)}
+              aria-label={
+                sfxMuted
+                  ? 'Activer les effets sonores'
+                  : 'Couper les effets sonores'
+              }
+              title={
+                sfxMuted
+                  ? 'Effets sonores coupés'
+                  : 'Effets sonores actifs'
+              }
+            >
+              {sfxMuted ? '🔇' : '🔊'}
+            </Button>
             <Button
               variant="outline-light"
               size="sm"

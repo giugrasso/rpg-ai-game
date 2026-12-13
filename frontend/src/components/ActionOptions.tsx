@@ -83,19 +83,42 @@ export function ActionOptions({
                         </span>
                       )}
 
-                      {option.health_point_change !== 0 && (
+                      {/* Enjeux de l'option : valeur positive = récompense
+                          en cas de réussite ; valeur négative = perte en
+                          cas d'échec (amplifiée par le risque). */}
+                      {option.health_point_change > 0 && (
                         <span
-                          className={`badge me-1 ${
-                            option.health_point_change > 0 ? 'bg-success' : 'bg-danger'
-                          }`}
+                          className="badge bg-success me-1"
+                          title="Récompense en cas de réussite"
                         >
-                          ΔPV : {(option.health_point_change * 100).toFixed(0)}
+                          Réussite : +
+                          {(option.health_point_change * 100).toFixed(0)} PV
+                        </span>
+                      )}
+                      {option.health_point_change < 0 && (
+                        <span
+                          className="badge bg-danger me-1"
+                          title="Perte en cas d'échec, amplifiée par le risque"
+                        >
+                          Échec : {(option.health_point_change * 100).toFixed(0)} PV
                         </span>
                       )}
 
-                      {option.mana_point_change !== 0 && (
-                        <span className="badge bg-info me-1">
-                          ΔMana : {(option.mana_point_change * 100).toFixed(0)}
+                      {option.mana_point_change > 0 && (
+                        <span
+                          className="badge bg-info me-1"
+                          title="Récompense en cas de réussite"
+                        >
+                          Réussite : +
+                          {(option.mana_point_change * 100).toFixed(0)} mana
+                        </span>
+                      )}
+                      {option.mana_point_change < 0 && (
+                        <span
+                          className="badge bg-danger me-1"
+                          title="Perte en cas d'échec"
+                        >
+                          Échec : {(option.mana_point_change * 100).toFixed(0)} mana
                         </span>
                       )}
                     </div>

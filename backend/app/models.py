@@ -111,6 +111,10 @@ class Player(SQLModel, table=True):
     stats: dict[str, int] = Field(default_factory=dict, sa_column=Column(JSON))
     hp: float
     mp: float
+    # Inventaire : liste d'objets {name, description, origin} où origin vaut
+    # "depart" (équipement de départ, tiré au hasard selon le profil) ou
+    # "trouve" (découvert en cours de partie). Voir app/items.py.
+    items: list[dict] = Field(default_factory=list, sa_column=Column(JSON))
     position: str = Field(default="start")
     game_id: UUID = Field(foreign_key="game.id")
 
@@ -214,17 +218,32 @@ class Option(BaseModel):
     id: int
     description: str
     success_rate: float = Field(ge=0.0, le=1.0)  # estimated success rate (0.0 to 1.0)
+    # Enjeux de l'option (et non certitudes) : valeurs POSITIVES = récompense
+    # appliquée en cas de réussite ; valeurs NÉGATIVES = pertes appliquées en
+    # cas d'échec (amplifiées par le risque). ×100 points côté backend.
     health_point_change: float = Field(ge=-1.0, le=1.0)
     mana_point_change: float = Field(ge=-1.0, le=1.0)
     related_stat: str  # e.g. "force", "intelligence", etc.
 
 
+class FoundItem(BaseModel):
+    """Objet que le maître de jeu fait trouver aux joueurs (inventaire)."""
+
+    name: str
+    description: str = ""
+
+
 class AIResponseValidator(BaseModel):
     narration: str
     options: list[Option] = []
+    # Événements d'inventaire, occasionnels et justifiés par la scène :
+    # objets découverts (items_found) ou perdus (items_lost, par nom).
+    items_found: list[FoundItem] = []
+    items_lost: list[str] = []
 
-    @field_validator("options", mode="before")
-    def validate_options(cls, v):
+    @field_validator("options", "items_found", "items_lost", mode="before")
+    @classmethod
+    def validate_lists(cls, v):
         if v is None:
             return []
         return v
@@ -264,6 +283,12 @@ class DiceRoll(BaseModel):
     # grande que l'option est risquée (sûre +1 … désespérée +5 ;
     # 0 = action impossible).
     gain: int = 0
+    # Conséquences appliquées au joueur (signées) : en cas de réussite, les
+    # valeurs positives déclarées par le maître de jeu (récompenses) ; en cas
+    # d'échec, les valeurs négatives déclarées (enjeux), amplifiées par le
+    # risque, plus une petite fatigue. 0 = sans effet.
+    hp_change: float = 0.0
+    mp_change: float = 0.0
 
 
 class PlayerTurnResult(BaseModel):

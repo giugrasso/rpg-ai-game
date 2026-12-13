@@ -9,10 +9,19 @@ from app import crud, models
 from app.core.ai import AIEngineError, AIEngineNotConfigured, chat_completion
 from app.core.auth import get_current_user
 from app.core.db import get_session
+from app.items import MAX_ITEMS
 from app.models import User
 from app.prompts import GAME_MASTER_NAME, SYSTEM_PROMPT
 
 router = APIRouter()
+
+
+def _inventory_line(player: models.Player) -> str:
+    """Inventaire du joueur tel qu'il est présenté au maître de jeu."""
+    items = player.items or []
+    if not items:
+        return "aucun objet"
+    return ", ".join(str(it.get("name", "?")) for it in items)
 
 
 async def _ask_game_master(db: AsyncSession, messages: list[dict]) -> str:
@@ -35,7 +44,9 @@ async def _ask_game_master(db: AsyncSession, messages: list[dict]) -> str:
         raise HTTPException(status_code=502, detail=f"Moteur IA : {exc}")
 
 
-def _parse_ai_response(raw: str) -> models.AIResponseValidator:
+def _parse_ai_response(
+    raw: str, allow_empty_options: bool = False
+) -> models.AIResponseValidator:
     """Valide la réponse du maître de jeu, même bruitée.
 
     Les moteurs locaux ajoutent parfois du texte autour du JSON
@@ -44,7 +55,9 @@ def _parse_ai_response(raw: str) -> models.AIResponseValidator:
     littéral Python. Sans recours possible, on renvoie une 500 détaillée.
 
     Une réponse sans aucune option est également rejetée : sans option, le
-    joueur n'aurait plus rien à choisir et la partie serait bloquée.
+    joueur n'aurait plus rien à choisir et la partie serait bloquée. Seule
+    exception : une partie terminée (scène finale), où l'absence d'options
+    est attendue (`allow_empty_options`).
     """
     candidates = [raw]
 
@@ -59,7 +72,7 @@ def _parse_ai_response(raw: str) -> models.AIResponseValidator:
         except Exception as exc:  # noqa: BLE001 — on tente la candidate suivante
             last_error = exc
             continue
-        if not message.options:
+        if not message.options and not allow_empty_options:
             last_error = ValueError("aucune option proposée")
             continue
         return message
@@ -74,7 +87,7 @@ def _parse_ai_response(raw: str) -> models.AIResponseValidator:
                 f"(littéral Python : {exc})\nRaw: {raw}"
             ),
         ) from exc
-    if not message.options:
+    if not message.options and not allow_empty_options:
         raise HTTPException(
             status_code=500,
             detail=f"Invalid response format from AI: aucune option proposée\nRaw: {raw}",
@@ -83,7 +96,10 @@ def _parse_ai_response(raw: str) -> models.AIResponseValidator:
 
 
 async def _ask_and_parse(
-    db: AsyncSession, messages: list[dict], attempts: int = 2
+    db: AsyncSession,
+    messages: list[dict],
+    attempts: int = 2,
+    allow_empty_options: bool = False,
 ) -> models.AIResponseValidator:
     """Interroge le maître de jeu et valide sa réponse, avec une relance.
 
@@ -98,25 +114,68 @@ async def _ask_and_parse(
         print(f"Réponse brute de l'IA : {raw}")
 
         try:
-            return _parse_ai_response(raw)
+            return _parse_ai_response(raw, allow_empty_options=allow_empty_options)
         except HTTPException:
             if attempt == attempts - 1:
                 raise
+            retry_msg = (
+                "Ta réponse n'est pas exploitable : elle doit être un "
+                "objet JSON. Reformate exactement la même réponse au format "
+                "JSON attendu, sans aucun texte hors du JSON."
+            )
+            if not allow_empty_options:
+                retry_msg += (
+                    " L'objet doit comporter au moins une option (2 ou 3)."
+                )
             conversation = conversation + [
                 {"role": models.ChatRole.ASSISTANT.value, "content": raw},
-                {
-                    "role": models.ChatRole.USER.value,
-                    "content": (
-                        "Ta réponse n'est pas exploitable : elle doit être un "
-                        "objet JSON comportant au moins une option. Reformate "
-                        "exactement la même réponse au format JSON attendu, "
-                        "en proposant 2 ou 3 options, sans aucun texte hors "
-                        "du JSON."
-                    ),
-                },
+                {"role": models.ChatRole.USER.value, "content": retry_msg},
             ]
 
     raise AssertionError("inatteignable : la boucle lève ou retourne")
+
+
+async def _apply_item_changes(
+    db: AsyncSession, game: models.Game, ai_message: models.AIResponseValidator
+) -> None:
+    """Applique les événements d'inventaire annoncés par le maître de jeu.
+
+    `items_found` ajoute des objets à l'inventaire du joueur courant
+    (inventaire limité à MAX_ITEMS, doublons ignorés) ; `items_lost` retire
+    les objets dont le nom correspond. Rien n'est appliqué une fois la
+    partie terminée (l'épilogue ne redistribue pas d'équipement).
+    """
+    if not game.active:
+        return
+    player = next((p for p in game.players if p.id == game.current_player_id), None)
+    if player is None:
+        return
+
+    items: list[dict] = list(player.items or [])
+    changed = False
+    for found in ai_message.items_found:
+        name = found.name.strip()
+        if not name or len(items) >= MAX_ITEMS:
+            continue
+        if any(str(it.get("name", "")).lower() == name.lower() for it in items):
+            continue
+        items.append(
+            {
+                "name": name,
+                "description": found.description.strip(),
+                "origin": "trouve",
+            }
+        )
+        changed = True
+    if ai_message.items_lost:
+        lost = {name.strip().lower() for name in ai_message.items_lost if name.strip()}
+        kept = [it for it in items if str(it.get("name", "")).lower() not in lost]
+        if len(kept) != len(items):
+            items = kept
+            changed = True
+    if changed:
+        player.items = items
+        await crud.update_player(db, player)
 
 
 @router.get("/games", response_model=list[models.Game])
@@ -297,6 +356,27 @@ async def play_player_turn(
     )
     roll = randint(1, 100)
     success = roll <= target
+
+    # Conséquences du jet : la réussite rapporte, l'échec fait perdre.
+    # Les valeurs déclarées par le maître de jeu sur l'option sont des
+    # ENJEUX (et non des certitudes) :
+    # - réussite → les valeurs POSITIVES déclarées (récompenses : soins,
+    #   butin, mana retrouvé) s'appliquent intégralement, en plus de la
+    #   progression ;
+    # - échec → les valeurs NÉGATIVES déclarées (dégâts, mana gaspillé)
+    #   s'appliquent, amplifiées par le risque : plus l'option est
+    #   risquée, plus la chute fait mal. Une option neutre ne coûte qu'un
+    #   peu de fatigue.
+    risk = 1.0 - option_success_rate
+    declared_hp = float(chosen_option.get("health_point_change", 0.0))
+    declared_mp = float(chosen_option.get("mana_point_change", 0.0))
+    if success:
+        hp_change = round(max(0.0, declared_hp) * 100.0, 1)
+        mp_change = round(max(0.0, declared_mp) * 100.0, 1)
+    else:
+        hp_change = round(-(max(0.0, -declared_hp) * 100.0 + risk * 8.0), 1)
+        mp_change = round(-max(0.0, -declared_mp) * 100.0, 1)
+
     dice = models.DiceRoll(
         roll=roll,
         base_target=base_target,
@@ -308,17 +388,17 @@ async def play_player_turn(
         # Un échec ne rapporte rien : le gain enregistré vaut 0 (sinon la
         # donnée stockée dans l'historique serait trompeuse).
         gain=gain if success else 0,
+        hp_change=hp_change,
+        mp_change=mp_change,
     )
 
     print(
         f"Player {actual_player.display_name} selected option {option_id}: {option_description} "
         f"(roll={roll}, base_target={base_target}, modifier={modifier}, target={target}, "
-        f"success={success}, gain={gain})"
+        f"success={success}, gain={gain}, hp_change={hp_change}, mp_change={mp_change})"
     )
 
-    # Applique les conséquences de l'option choisie sur le joueur
-    hp_change = float(chosen_option.get("health_point_change", 0.0)) * 100
-    mp_change = float(chosen_option.get("mana_point_change", 0.0)) * 100
+    # Applique les conséquences sur le joueur
     actual_player.hp = max(0.0, min(100.0, actual_player.hp + hp_change))
     actual_player.mp = max(0.0, min(100.0, actual_player.mp + mp_change))
     if actual_player.hp <= 0:
@@ -338,6 +418,23 @@ async def play_player_turn(
             f"{'relevé' if modifier > 0 else 'abaissé'} à {target} "
             f"par {related_stat} {stat_value} : {modifier:+d})"
         )
+    # Les conséquences chiffrées sont transmises au maître de jeu : il les
+    # narrera (blessures, soulagement, efforts) en restant cohérent.
+    consequence_note = ""
+    if hp_change > 0 or mp_change > 0:
+        gains = []
+        if hp_change > 0:
+            gains.append(f"+{hp_change:g} PV")
+        if mp_change > 0:
+            gains.append(f"+{mp_change:g} mana")
+        consequence_note = " Gains : " + ", ".join(gains) + "."
+    elif hp_change < 0 or mp_change < 0:
+        losses = []
+        if hp_change < 0:
+            losses.append(f"{hp_change:g} PV")
+        if mp_change < 0:
+            losses.append(f"{mp_change:g} mana")
+        consequence_note = " Pertes : " + ", ".join(losses) + "."
     history_entry = models.History(
         game_id=game.id,
         player_id=actual_player.id,
@@ -349,9 +446,9 @@ async def play_player_turn(
                 f"{option_description}. Jet de dé : {roll} pour un seuil de "
                 f"{target}{stat_note} — "
                 + (
-                    f"réussite ! +{gain} vers l'objectif"
+                    f"réussite ! +{gain} vers l'objectif{consequence_note}"
                     if success
-                    else "échec... aucune progression vers l'objectif"
+                    else f"échec... aucune progression vers l'objectif{consequence_note}"
                 )
             ),
             "options": [],
@@ -427,6 +524,10 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
                 related_stat="charisme",
             ),
         ],
+        # Les événements d'inventaire restent vides dans l'exemple : le
+        # maître de jeu ne les utilise que lorsque la scène le justifie.
+        items_found=[],
+        items_lost=[],
     )
 
     players = game.players
@@ -448,6 +549,7 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
             for player in players:
                 prompt += f"\t{player.display_name}, un {player.role} avec {player.hp} points de vie et {player.mp} points de mana. \n"
                 prompt += f"\t\tLes statistiques de {player.display_name} sont : {player.stats} et initiative {player.initiative}. \n"
+                prompt += f"\t\tInventaire de {player.display_name} : {_inventory_line(player)}. \n"
             prompt += "\n\nSouhaite la **bienvenue aux joueurs** en **introduisant le scénario** et en **rappelant aux joueurs pourquoi ils sont là**, décris la scène en donnant les infos d'où les joueurs sont et ce que les joueurs voient, puis propose des options d'actions possibles au joueur en cours.\n"
             prompt += f"\n\nRéponds en français strictement au format JSON demandé, sans rien ajouter d'autre.\n\nLe schema est le suivant:\n{models.AIResponseValidator.model_json_schema()}"
 
@@ -482,6 +584,8 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
             ai_message = await _ask_and_parse(
                 db, [{"role": models.ChatRole.USER.value, "content": prompt}]
             )
+
+            await _apply_item_changes(db, game, ai_message)
 
             print(f"Réponse de l'IA : {ai_message}")
 
@@ -562,6 +666,20 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
                         if game.active:
                             content += " Propose toujours des options d'actions variées et intéressantes, en lien avec le contexte et les personnages des joueurs."
                             content += f"\n\nRappel de l'objectif : {game.scenario.objectives}. {progression_msg}\n"
+                            # L'inventaire du joueur courant est rappelé au
+                            # maître de jeu : ses événements d'objets
+                            # (items_found / items_lost) doivent s'appuyer
+                            # sur des objets réels.
+                            inventory_player = next(
+                                (p for p in players if p.id == game.current_player_id),
+                                None,
+                            )
+                            if inventory_player is not None:
+                                content += (
+                                    f"\n\nInventaire de "
+                                    f"{inventory_player.display_name} : "
+                                    f"{_inventory_line(inventory_player)}."
+                                )
                             content += f"\n\nVoici un exemple de réponse au format JSON attendu:\n{json_exemple.model_dump()}\n\n"
                         else:
                             # Scène finale : pas d'exemple avec options, qui
@@ -574,7 +692,14 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
 
             print(f"Messages pour l'IA : {messages}")
 
-            ai_message = await _ask_and_parse(db, messages)
+            # Une partie terminée attend une réponse SANS options (scène
+            # finale) : le parseur ne doit pas la rejeter comme une réponse
+            # bloquante.
+            ai_message = await _ask_and_parse(
+                db, messages, allow_empty_options=not game.active
+            )
+
+            await _apply_item_changes(db, game, ai_message)
 
             # Sécurité : une partie terminée se conclut sans options, même
             # si le modèle en propose malgré la consigne.

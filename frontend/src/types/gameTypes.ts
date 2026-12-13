@@ -6,6 +6,14 @@ export type GamePhase = 'AI' | 'PLAYER'
 
 export type ChatRole = 'system' | 'user' | 'assistant'
 
+// Objet de l'inventaire : équipement de départ (origin "depart", tiré au
+// hasard selon le profil) ou découvert en cours de partie ("trouve").
+export interface PlayerItem {
+  name: string
+  description: string
+  origin: 'depart' | 'trouve' | string
+}
+
 export interface Player {
   id: string
   display_name: string
@@ -16,6 +24,7 @@ export interface Player {
   stats: Record<string, number>
   hp: number
   mp: number
+  items: PlayerItem[]
   position: string
   game_id: string
 }
@@ -75,8 +84,11 @@ export interface Option {
   id: number
   description: string
   success_rate: number // 0.0 → 1.0
-  health_point_change: number // -1.0 → 1.0 (×100 points de vie côté backend)
-  mana_point_change: number // -1.0 → 1.0 (×100 points de mana côté backend)
+  // Enjeux de l'option (×100 points côté backend) : valeurs positives =
+  // récompense appliquée en cas de réussite ; valeurs négatives = pertes
+  // appliquées en cas d'échec (amplifiées par le risque).
+  health_point_change: number // -1.0 → 1.0
+  mana_point_change: number // -1.0 → 1.0
   related_stat: string
 }
 
@@ -96,6 +108,10 @@ export interface DiceRoll {
   modifier?: number
   /** Progression vers l'objectif gagnée en cas de réussite (0 = impossible). */
   gain?: number
+  /** Points de vie appliqués (signés) : > 0 = gain (réussite), < 0 = perte (échec). */
+  hp_change?: number
+  /** Points de mana appliqués (signés), même logique que hp_change. */
+  mp_change?: number
 }
 
 export interface HistoryEntry {

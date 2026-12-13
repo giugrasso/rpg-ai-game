@@ -99,6 +99,29 @@ export function DiceRollOverlay({ dice, onFinish }: DiceRollOverlayProps) {
           </p>
         ) : null}
 
+        {!rolling && ((dice.hp_change ?? 0) !== 0 || (dice.mp_change ?? 0) !== 0) ? (
+          <p className="dice-detail mt-2">
+            {(dice.hp_change ?? 0) !== 0 && (
+              <span
+                className={`me-2 ${(dice.hp_change ?? 0) > 0 ? 'dice-gain' : 'dice-loss'}`}
+              >
+                {(dice.hp_change ?? 0) > 0 ? '+' : '−'}
+                {Math.abs(dice.hp_change ?? 0).toFixed(0)} PV
+              </span>
+            )}
+            {(dice.mp_change ?? 0) !== 0 && (
+              <span
+                className={
+                  (dice.mp_change ?? 0) > 0 ? 'dice-gain' : 'dice-loss'
+                }
+              >
+                {(dice.mp_change ?? 0) > 0 ? '+' : '−'}
+                {Math.abs(dice.mp_change ?? 0).toFixed(0)} mana
+              </span>
+            )}
+          </p>
+        ) : null}
+
         <p
           className={`dice-verdict ${
             rolling ? '' : dice.success ? 'dice-verdict-success' : 'dice-verdict-failure'

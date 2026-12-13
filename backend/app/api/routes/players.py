@@ -5,6 +5,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app import crud, models
 from app.core.db import get_session
+from app.items import roll_starting_items
 
 router = APIRouter()
 
@@ -22,6 +23,9 @@ async def create_player(
         stats=player.stats,
         hp=player.hp,
         mp=player.mp,
+        # Équipement de départ : trois objets tirés au hasard selon le
+        # profil du personnage (pool du rôle, sinon pool générique).
+        items=roll_starting_items(player.role),
         position=player.position,
         game_id=player.game_id,
     )

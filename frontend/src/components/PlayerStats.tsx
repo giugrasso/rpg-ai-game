@@ -67,6 +67,35 @@ export function PlayerStats({ player }: PlayerStatsProps) {
             </div>
           </Card.Body>
         </Card>
+
+        <Card className="stats-container mt-3">
+          <Card.Header className="dnd-title">
+            Inventaire
+            {player.items?.length ? ` (${player.items.length})` : ''}
+          </Card.Header>
+          <Card.Body>
+            {player.items?.length ? (
+              <div className="d-flex flex-wrap gap-1">
+                {player.items.map((item, index) => (
+                  <span
+                    key={`${item.name}-${index}`}
+                    className={`badge stat-badge ${
+                      item.origin === 'trouve' ? 'item-found' : 'item-start'
+                    }`}
+                    title={item.description || undefined}
+                  >
+                    {item.name}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <span className="stat-name">Aucun objet pour l'instant.</span>
+            )}
+            <div className="stat-name mt-2 small">
+              Survolez un objet pour sa description.
+            </div>
+          </Card.Body>
+        </Card>
       </Card.Body>
     </Card>
   )

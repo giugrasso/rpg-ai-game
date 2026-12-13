@@ -1006,3 +1006,66 @@ h2 {
   }
 }
 
+/* ==========================================================================
+   Lobby : cartes de scénario (choix visible — nom, mode, joueurs max,
+   description, profils) et bandeau de tour en coopératif.
+   ========================================================================== */
+
+.scenario-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+
+.scenario-card:hover,
+.scenario-card:focus-visible {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 1px var(--border-strong), 0 6px 18px rgba(0, 0, 0, 0.35);
+  transform: translateY(-1px);
+}
+
+.scenario-card:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.scenario-card-active {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold), 0 0 18px rgba(201, 168, 76, 0.18);
+}
+
+.turn-banner {
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--gold);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.turn-banner strong {
+  color: var(--gold-bright);
+}
+
+.turn-banner-sub {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scenario-card {
+    transition: none;
+  }
+
+  .scenario-card:hover,
+  .scenario-card:focus-visible {
+    transform: none;
+  }
+}
+

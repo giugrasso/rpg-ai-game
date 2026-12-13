@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import admin, ai_models, auth, games, players, scenarios
 from app.core.db import init_db
-from app.initial_data import init_first_scenario, init_game_master
+from app.initial_data import init_game_master, init_scenarios
 
 from .logging_config import logger
 
@@ -20,8 +20,8 @@ async def lifespan(app: FastAPI):
     logger.info("Inserting initial data...")
     await init_game_master()
 
-    logger.info("Inserting initial scenario...")
-    await init_first_scenario()
+    logger.info("Inserting initial scenarios...")
+    await init_scenarios()
 
     # yield = Starting app
     yield

@@ -16,6 +16,7 @@ import {
 import { AuthApi } from './api/authApi'
 import { GameApi } from './api/gameApi'
 import { ActionOptions } from './components/ActionOptions'
+import { AddCharacterForm } from './components/AddCharacterForm'
 import { DiceRollOverlay } from './components/DiceRollOverlay'
 import { GameBoard } from './components/GameBoard'
 import { GMWriting } from './components/GMWriting'
@@ -155,7 +156,9 @@ function App() {
     }
   }, [])
 
-  // Créer la partie, le joueur, tirer les initiales puis rafraîchir
+  // Créer la partie et son premier personnage. Le rassemblement coopératif
+  // (ajout des autres joueurs, puis tirage de l'initiative) se fait depuis
+  // l'écran de jeu, avant le lancement de l'aventure.
   const startGame = async () => {
     if (!scenario) return
     try {
@@ -174,10 +177,79 @@ function App() {
         hp: 100,
         mp: 50,
       })
-      await GameApi.rollInitiative(newGame.id)
       await refreshGameState(newGame.id)
     } catch (err) {
       setError('Erreur lors de la création de la partie : ' + errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Rassemblement coopératif : ajouter un personnage à la partie (avant
+  // lancement seulement — le backend refuse au-delà).
+  const addCharacter = async (name: string, roleName: string) => {
+    if (!game) return
+    const gameScenario = scenarios.find((s) => s.id === game.scenario_id)
+    const role = gameScenario?.roles.find((r) => r.name === roleName)
+    try {
+      setBusy(true)
+      setError(null)
+      await GameApi.addPlayer(game.id, {
+        display_name: name,
+        role: roleName,
+        stats: role?.stats ?? {},
+        hp: 100,
+        mp: 50,
+      })
+      await refreshGameState(game.id)
+    } catch (err) {
+      setError("Impossible d'ajouter le personnage : " + errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Retirer un personnage du rassemblement (avant lancement seulement).
+  const removeCharacter = async (playerId: string) => {
+    if (!game) return
+    try {
+      setBusy(true)
+      setError(null)
+      await GameApi.removePlayer(playerId)
+      await refreshGameState(game.id)
+    } catch (err) {
+      setError("Impossible de retirer le personnage : " + errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Lancer l'aventure : tirage de l'initiative (ordre de passage), puis le
+  // maître de jeu ouvre le récit.
+  const launchAdventure = async () => {
+    if (!game) return
+    try {
+      setBusy(true)
+      setError(null)
+      await GameApi.rollInitiative(game.id)
+      await refreshGameState(game.id)
+    } catch (err) {
+      setError("Impossible de lancer l'aventure : " + errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Annuler un rassemblement non lancé : la partie est supprimée.
+  const cancelGame = async () => {
+    if (!game) return
+    try {
+      setBusy(true)
+      setError(null)
+      await GameApi.deleteGame(game.id)
+      resetToMenu()
+    } catch (err) {
+      setError("Impossible d'annuler la partie : " + errorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -314,7 +386,9 @@ function App() {
 
         <h2>Bienvenue dans RPG AI Game</h2>
         <p className="text-hint">
-          Choisissez un scénario et un personnage pour commencer l&apos;aventure.
+          Choisissez un scénario et un personnage. Seul ou à plusieurs :
+          chaque joueur a son propre personnage, et l&apos;aventure se joue
+          à tour de rôle.
         </p>
 
         {error && (
@@ -359,28 +433,64 @@ function App() {
 
         {scenarios.length === 0 ? (
           <Alert variant="warning" className="text-start mx-auto" style={{ maxWidth: 560 }}>
-            Aucun scénario disponible. Le backend en crée un au démarrage
-            (« L&apos;île des dinosaures ») : vérifiez que le backend tourne.
+            Aucun scénario disponible. Le backend en crée au démarrage
+            (« L&apos;île des dinosaures », « La Citadelle des Ombres »…) :
+            vérifiez que le backend tourne.
           </Alert>
         ) : (
-          <Card className="card-glow text-start mx-auto p-3" style={{ maxWidth: 560 }}>
-            <Form.Group className="mb-3" controlId="scenarioSelect">
-              <Form.Label>Scénario</Form.Label>
-              <Form.Select
-                value={selectedScenarioId}
-                onChange={(e) => {
-                  setSelectedScenarioId(e.target.value)
-                  const next = scenarios.find((s) => s.id === e.target.value)
-                  setSelectedRoleName(next?.roles[0]?.name ?? '')
-                }}
-              >
-                {scenarios.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.mode})
-                  </option>
-                ))}
-              </Form.Select>
-            </Form.Group>
+          <Card className="card-glow text-start mx-auto p-3" style={{ maxWidth: 720 }}>
+            {/* Choix du scénario : une carte par scénario (nom, mode,
+                nombre maximum de joueurs, description, profils). */}
+            <Form.Label className="mb-2">Scénario</Form.Label>
+            <div className="row g-3 mb-3 text-start">
+              {scenarios.map((s) => {
+                const active = s.id === selectedScenarioId
+                return (
+                  <Col key={s.id} xs={12} md={6}>
+                    <Card
+                      className={`scenario-card h-100${
+                        active ? ' scenario-card-active' : ''
+                      }`}
+                      role="button"
+                      aria-pressed={active}
+                      tabIndex={0}
+                      onClick={() => {
+                        setSelectedScenarioId(s.id)
+                        setSelectedRoleName(s.roles[0]?.name ?? '')
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          setSelectedScenarioId(s.id)
+                          setSelectedRoleName(s.roles[0]?.name ?? '')
+                        }
+                      }}
+                    >
+                      <Card.Body>
+                        <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                          <span className="dnd-title">{s.name}</span>
+                          <Badge bg={s.mode === 'PVP' ? 'danger' : 'success'}>
+                            {s.mode}
+                          </Badge>
+                        </div>
+                        <p className="role-preview-desc mb-2">{s.description}</p>
+                        <div className="d-flex flex-wrap gap-1">
+                          <Badge bg="secondary">
+                            {s.max_players}{' '}
+                            joueur{s.max_players > 1 ? 's' : ''} max
+                          </Badge>
+                          {s.roles.map((r) => (
+                            <Badge key={r.id} bg="dark" className="stat-badge">
+                              {r.name}
+                            </Badge>
+                          ))}
+                        </div>
+                      </Card.Body>
+                    </Card>
+                  </Col>
+                )
+              })}
+            </div>
 
             {scenario && (
               <>
@@ -458,12 +568,18 @@ function App() {
 
   // === Écran de jeu ===
   const gameOver = !game.active
-  // Fin de partie : victoire (objectif atteint, 30/30) ou défaite (PV <= 0).
-  const fallenPlayer = players.find((p) => p.hp <= 0 || !p.alive)
+  const gameScenario = scenarios.find((s) => s.id === game.scenario_id) ?? null
+  // Rassemblement coopératif : l'aventure n'a pas encore commencé (aucun
+  // premier tour du maître de jeu, initiative pas encore tirée) — on peut
+  // ajouter ou retirer des personnages, puis lancer l'aventure.
+  const assembling =
+    game.active && game.actual_turn === 0 && game.current_player_id === null
+  // Fin de partie : victoire (objectif atteint) ou défaite (équipe tombée,
+  // PV <= 0). En coopératif, la défaite ne concerne toute l'équipe que
+  // lorsque plus aucun personnage n'est debout.
+  const fallenPlayers = players.filter((p) => !p.alive || p.hp <= 0)
   const isVictory =
-    gameOver &&
-    !fallenPlayer &&
-    game.successed_turns >= game.max_successed_turns
+    gameOver && game.successed_turns >= game.max_successed_turns
   // Dernier jet connu : permet d'informer le joueur de la dynamique en cours
   // (un échec ne fait pas progresser, il faut revenir sur le chemin).
   const lastDice = [...history]
@@ -585,25 +701,105 @@ function App() {
                     <Alert variant="danger" className="mt-3">
                       <h5>💀 Partie perdue</h5>
                       <p className="mb-2">
-                        {fallenPlayer
-                          ? `${fallenPlayer.display_name} est tombé au combat : l'aventure s'arrête ici.`
-                          : "L'aventure s'arrête ici."}
+                        {fallenPlayers.length > 1
+                          ? `Toute l'équipe est tombée : ${fallenPlayers
+                              .map((p) => p.display_name)
+                              .join(', ')}. L'aventure s'arrête ici.`
+                          : fallenPlayers.length === 1
+                            ? `${fallenPlayers[0].display_name} est tombé au combat : l'aventure s'arrête ici.`
+                            : "L'aventure s'arrête ici."}
                       </p>
                       <Button variant="outline-danger" onClick={resetToMenu}>
                         Retour au menu
                       </Button>
                     </Alert>
                   )
+                ) : assembling ? (
+                  /* Rassemblement coopératif : avant le premier tour du
+                     maître de jeu, chaque joueur peut rejoindre avec son
+                     personnage (un profil par joueur). */
+                  <Card className="card-glow mt-3 text-start p-3">
+                    <h5 className="dnd-title mb-1">Rassemblez l&apos;équipe</h5>
+                    <p className="text-hint mb-3">
+                      L&apos;aventure commence dès que l&apos;équipe est prête.
+                      Chaque personnage a son profil ; les tours suivront
+                      l&apos;ordre tiré au sort au lancement.
+                    </p>
+
+                    <div className="mb-3">
+                      {players.map((p) => (
+                        <div key={p.id} className="lobby-item">
+                          <div>
+                            <div className="stat-value">{p.display_name}</div>
+                            <div className="lobby-item-meta">{p.role}</div>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="outline-danger"
+                            onClick={() => removeCharacter(p.id)}
+                            disabled={busy || players.length <= 1}
+                            aria-label={`Retirer ${p.display_name} de l'équipe`}
+                            title="Retirer ce personnage"
+                          >
+                            ×
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+
+                    {gameScenario && (
+                      <AddCharacterForm
+                        scenario={gameScenario}
+                        takenRoles={players.map((p) => p.role)}
+                        onSubmit={addCharacter}
+                        disabled={busy}
+                        ctaLabel="Rejoindre l'équipe"
+                      />
+                    )}
+
+                    <div className="d-flex flex-wrap gap-2 mt-3">
+                      <Button
+                        variant="primary"
+                        onClick={launchAdventure}
+                        disabled={busy}
+                      >
+                        🎲 Lancer l&apos;aventure
+                      </Button>
+                      <Button
+                        variant="outline-secondary"
+                        onClick={cancelGame}
+                        disabled={busy}
+                      >
+                        Annuler la partie
+                      </Button>
+                    </div>
+                  </Card>
                 ) : writing ? (
                   <GMWriting label="Le maître de jeu écrit le récit" />
                 ) : isPlayerTurn ? (
                   currentOptions.length > 0 ? (
-                    <ActionOptions
-                      options={currentOptions}
-                      player={currentPlayer ?? players[0]}
-                      onSelectOption={chooseOption}
-                      disabled={busy}
-                    />
+                    <>
+                      {/* Coopératif : rappel de qui doit agir, et de
+                          l'ordre de passage à plusieurs. */}
+                      {players.length > 1 && currentPlayer && (
+                        <div className="turn-banner mt-3">
+                          🎲 Au tour de{' '}
+                          <strong>{currentPlayer.display_name}</strong>
+                          <span className="turn-banner-sub">
+                            {' '}
+                            — {players.filter((p) => p.alive).length}{' '}
+                            personnage{players.filter((p) => p.alive).length > 1 ? 's' : ''} en
+                            jeu, à tour de rôle
+                          </span>
+                        </div>
+                      )}
+                      <ActionOptions
+                        options={currentOptions}
+                        player={currentPlayer ?? players[0]}
+                        onSelectOption={chooseOption}
+                        disabled={busy}
+                      />
+                    </>
                   ) : (
                     <Button variant="primary" size="lg" onClick={playAiTurn}>
                       Continuer l’aventure
@@ -672,9 +868,17 @@ function App() {
               <strong>30/30</strong> : l&apos;objectif du scénario est atteint
               — <strong>victoire</strong>.
             </li>
+            <li className="mb-2">
+              <strong>PV à 0</strong> : le personnage est{' '}
+              <strong>hors de combat</strong> et ne joue plus de tour. En
+              solo, sa mort met fin à l&apos;aventure ; à plusieurs, la
+              défaite ne frappe que si <strong>toute l&apos;équipe</strong>{' '}
+              est tombée.
+            </li>
             <li>
-              <strong>PV à 0</strong> : le personnage est hors de combat —{' '}
-              <strong>défaite</strong>.
+              <strong>À plusieurs</strong> : chaque joueur a son personnage
+              et son profil ; on joue <strong>à tour de rôle</strong>, dans
+              l&apos;ordre tiré au sort au lancement de l&apos;aventure.
             </li>
           </ul>
         </Modal.Body>

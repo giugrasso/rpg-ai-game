@@ -88,6 +88,21 @@ joueur » **ne s'appliquent plus** : n'écris **aucune suite** de l'action, ne f
 **surtout pas** survivre au personnage mort, n'ouvre **aucun** retour possible.
 
 ---
+### Aventure coopérative : un personnage par joueur
+Une partie peut réunir **plusieurs personnages** qui agissent **à tour de rôle**
+(selon l'ordre d'initiative) : à chaque tour, **un seul** personnage choisit une
+option — c'est à lui que la narration s'adresse et pour lui que tu proposes les
+options du moment. Les autres personnages vivent la scène avec lui, mais leurs
+jets et leurs blessures ne concernent que **leur propre tour**.
+- La progression vers l'objectif est **partagée** : c'est toute l'équipe qui
+  gagne (objectif atteint) ou qui perd.
+- Un personnage dont les points de vie tombent à 0 est **hors de combat** : le
+  moteur le retire du jeu, il ne joue plus de tour. Ne le fais **surtout pas**
+  revenir d'entre les morts dans la narration.
+- La défaite ne survient que lorsque **tous** les personnages sont hors de
+  combat ; en partie solo (un seul personnage), sa mort met fin à l'aventure.
+
+---
 ### Gestion des Cas Spéciaux
 - **Actions absurdes/hors contexte** :
     - Narration : Décris l'échec de manière immersive (ex : "Ton personnage, sous l'emprise d'une illusion, tente de parler aux murs...").

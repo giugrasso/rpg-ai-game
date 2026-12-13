@@ -13,7 +13,7 @@ import {
 const API_BASE = '/api/v1'
 
 // Fonction utilitaire pour gérer les erreurs de réponse (FastAPI : {"detail": ...})
-async function handleResponse<T>(response: Response): Promise<T> {
+async function ensureOk(response: Response): Promise<void> {
   if (!response.ok) {
     let detail = `Erreur ${response.status}`
     try {
@@ -30,7 +30,16 @@ async function handleResponse<T>(response: Response): Promise<T> {
     }
     throw new Error(detail)
   }
+}
+
+async function handleResponse<T>(response: Response): Promise<T> {
+  await ensureOk(response)
   return (await response.json()) as T
+}
+
+// Suppression (204 : pas de corps à lire)
+async function remove(url: string): Promise<void> {
+  await ensureOk(await fetch(url, { method: 'DELETE' }))
 }
 
 function post<T>(url: string, body?: unknown): Promise<T> {
@@ -69,12 +78,21 @@ export const GameApi = {
     return post<Player>(`${API_BASE}/player`, { ...player, game_id: gameId })
   },
 
-  // L'API n'expose pas de route par partie : on filtre côté client
+  // Personnages d'une partie (route dédiée, dans l'ordre de passage)
   async getPlayersByGame(gameId: string): Promise<Player[]> {
-    const players = await handleResponse<Player[]>(
-      await fetch(`${API_BASE}/players`)
+    return handleResponse<Player[]>(
+      await fetch(`${API_BASE}/game/${gameId}/players`)
     )
-    return players.filter((p) => p.game_id === gameId)
+  },
+
+  // Retirer un personnage (avant lancement seulement)
+  async removePlayer(playerId: string): Promise<void> {
+    return remove(`${API_BASE}/player/${playerId}`)
+  },
+
+  // Supprimer une partie (annuler un rassemblement)
+  async deleteGame(gameId: string): Promise<void> {
+    return remove(`${API_BASE}/game/${gameId}`)
   },
 
   // Tirer les initiales et fixer l'ordre de passage + le joueur courant

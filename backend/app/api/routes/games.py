@@ -24,6 +24,30 @@ def _inventory_line(player: models.Player) -> str:
     return ", ".join(str(it.get("name", "?")) for it in items)
 
 
+def _next_alive_player(
+    players_sorted: list[models.Player], current_id: UUID | None
+) -> UUID | None:
+    """Prochain personnage VIVANT dans l'ordre de passage (coopératif).
+
+    Les personnages hors de combat (PV <= 0) sont sautés. Si tout le monde
+    est tombé, le personnage courant est conservé (la scène finale concerne
+    toute l'équipe). En solo, le tour reste au même personnage.
+    """
+    if not players_sorted:
+        return current_id
+    index = next(
+        (i for i, p in enumerate(players_sorted) if p.id == current_id), None
+    )
+    if index is None:
+        return players_sorted[0].id
+    count = len(players_sorted)
+    for step in range(1, count + 1):
+        candidate = players_sorted[(index + step) % count]
+        if candidate.alive:
+            return candidate.id
+    return current_id
+
+
 async def _ask_game_master(db: AsyncSession, messages: list[dict]) -> str:
     """Appelle le moteur IA (compatible OpenAI) avec le profil game_master.
 
@@ -195,6 +219,9 @@ async def create_game(
 ):
     """Crée une partie ; elle est rattachée au compte connecté s'il y en a un
     (sinon partie « invité », rattachable plus tard à aucune — mode actuel)."""
+    scenario = await crud.get_scenario(db, game.scenario_id)
+    if scenario is None:
+        raise HTTPException(status_code=404, detail="Scenario not found")
     game_obj = models.Game(
         scenario_id=game.scenario_id,
         user_id=user.id if user else None,
@@ -222,6 +249,18 @@ async def get_game(
     return game
 
 
+@router.get("/game/{game_id}/players", response_model=list[models.Player])
+async def get_game_players(
+    game_id: UUID, db: AsyncSession = Depends(get_session)
+):
+    """Personnages d'une partie, dans l'ordre de passage (coopératif)."""
+    game = await crud.get_game(db, game_id)
+    if not game:
+        raise HTTPException(status_code=404, detail="Game not found")
+    players = await crud.get_players_by_game(db, game_id)
+    return sorted(players, key=lambda p: p.order)
+
+
 @router.delete("/game/{game_id}", status_code=204)
 async def delete_game(game_id: UUID, db: AsyncSession = Depends(get_session)):
     game = await crud.get_game(db, game_id)
@@ -235,6 +274,15 @@ async def roll_initiative(game_id: UUID, db: AsyncSession = Depends(get_session)
     game = await crud.get_game(db, game_id)
     if not game:
         raise HTTPException(status_code=404, detail="Game not found")
+
+    # L'initiative se tire au rassemblement de l'équipe, une seule fois :
+    # la relancer en cours de partie désorganiserait l'ordre de passage
+    # (le joueur courant est fixé dès le premier tirage).
+    if game.actual_turn > 0 or game.current_player_id is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="L'initiative a déjà été tirée pour cette partie",
+        )
 
     players = await crud.get_players_by_game(db, game_id)
     if not players:
@@ -402,10 +450,19 @@ async def play_player_turn(
     actual_player.hp = max(0.0, min(100.0, actual_player.hp + hp_change))
     actual_player.mp = max(0.0, min(100.0, actual_player.mp + mp_change))
     if actual_player.hp <= 0:
-        # PV à 0 : le personnage est hors de combat et la partie est perdue.
+        # PV à 0 : le personnage est hors de combat.
         actual_player.alive = False
-        game.active = False
-        print(f"💀 {actual_player.display_name} est hors de combat : la partie est perdue !")
+        # Coopératif : la partie ne se termine que si TOUTE l'équipe est hors
+        # de combat — les survivants continuent. En solo, il n'y a qu'un seul
+        # personnage : sa mort met fin à l'aventure (comportement historique).
+        if not any(p.alive for p in players):
+            game.active = False
+            print(f"💀 {actual_player.display_name} est hors de combat : la partie est perdue !")
+        else:
+            print(
+                f"💀 {actual_player.display_name} est hors de combat — "
+                "l'équipe continue sans lui !"
+            )
     await crud.update_player(db, actual_player)
 
     # On place l'option choisie dans l'historique. Le dé est enregistré : le
@@ -457,17 +514,12 @@ async def play_player_turn(
     )
 
     await crud.create_history_entry(db, history_entry)
-    # On passe le tour à l'IA
+    # On passe le tour à l'IA. Le joueur courant NE change pas ici : le
+    # maître de jeu narrera la conséquence de SON action (inventaire et
+    # événements d'objets qui lui sont liés). Le passage au personnage
+    # suivant a lieu une fois le récit rédigé — voir play_ai_turn (tourner
+    # ici ferait tourner deux fois par manche en coopératif).
     game.phase = models.Phase.AI
-
-    # On passe au joueur suivant
-    players_sorted = sorted(players, key=lambda p: p.order)
-    current_index = next(
-        (i for i, p in enumerate(players_sorted) if p.id == actual_player.id), None
-    )
-    if current_index is not None:
-        next_index = (current_index + 1) % len(players_sorted)
-        game.current_player_id = players_sorted[next_index].id
 
     # Conception : la progression vers l'objectif n'avance que sur un jet
     # réussi — un échec est un revers à surmonter, pas un progrès. Le gain
@@ -564,6 +616,11 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
                 raise HTTPException(status_code=500, detail="Current player not found")
 
             prompt += f"\nC'est le tour de {actual_player.display_name}, qui a l'initiative la plus haute. "
+            if len(players) > 1:
+                prompt += (
+                    f"Ils sont {len(players)} à voyager ensemble : chacun son "
+                    "personnage, et ils agissent à tour de rôle. "
+                )
 
             print(f"Prompt pour l'IA : {prompt}")
 
@@ -628,23 +685,33 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
                     )
                 else:
                     # Défaite : les points de vie à zéro (PV <= 0) mettent fin à
-                    # la partie — le personnage est MORT. Le message doit être sans
-                    # ambiguïté : sinon le maître de jeu lit l'« échec » du jet
-                    # comme un contretemps narratif et continue l'action (le
-                    # personnage se relève...) au lieu d'écrire la mort et la fin.
-                    dead_player = next((p for p in players if not p.alive), None)
-                    dead_name = (
-                        dead_player.display_name
-                        if dead_player
-                        else "L'aventurier"
-                    )
+                    # la partie — les personnages sont MORTS. En solo, le seul
+                    # personnage est tombé ; en coopératif, toute l'équipe. Le
+                    # message doit être sans ambiguïté : sinon le maître de jeu
+                    # lit l'« échec » du jet comme un contretemps narratif et
+                    # continue l'action (le personnage se relève...) au lieu
+                    # d'écrire la mort et la fin.
+                    fallen = [p for p in players if not p.alive]
+                    if len(fallen) > 1:
+                        names = ", ".join(p.display_name for p in fallen[:-1])
+                        names += f" et {fallen[-1].display_name}"
+                        fallen_text = f"toute l'équipe est tombée : {names} sont MORTS"
+                    elif fallen:
+                        fallen_text = (
+                            f"{fallen[0].display_name} vient de MOURIR "
+                            "(ses points de vie sont tombés à zéro)"
+                        )
+                    else:
+                        fallen_text = (
+                            "l'aventurier vient de MOURIR (ses points de vie "
+                            "sont tombés à zéro)"
+                        )
                     progression_msg = (
-                        f"⚠️ PARTIE TERMINÉE — DÉFAITE FATALE : {dead_name} vient "
-                        "de MOURIR (ses points de vie sont tombés à zéro). "
-                        "L'aventure s'achève sur cette mort. CONTRAINTE ABSOLUE : "
+                        f"⚠️ PARTIE TERMINÉE — DÉFAITE FATALE : {fallen_text}. "
+                        "L'aventure s'achève ici. CONTRAINTE ABSOLUE : "
                         "n'écris PAS la suite de l'action, ne fais SURTOUT pas "
-                        "survivre le personnage — il est mort. Narrate sa MORT "
-                        "(la chute, les blessures fatales, le silence) puis "
+                        "survivre les personnages tombés — ils sont morts. "
+                        "Narrate la chute et les blessures fatales, puis "
                         "l'ÉPILOGUE (une dernière image, ce que devient la "
                         "légende, une touche d'émotion). Ne propose AUCUNE "
                         "option : réponds avec \"options\": [] (liste vide). "
@@ -700,6 +767,33 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
                                     f"{inventory_player.display_name} : "
                                     f"{_inventory_line(inventory_player)}."
                                 )
+                            # Coopératif : les options qui suivent sont pour le
+                            # prochain personnage à agir (le tour lui passe une
+                            # fois le récit rédigé). On le lui rappelle, ainsi
+                            # que les personnages hors de combat (le moteur les
+                            # écarte du jeu, la narration doit rester cohérente).
+                            if len(players) > 1:
+                                upcoming_id = _next_alive_player(
+                                    sorted(players, key=lambda p: p.order),
+                                    game.current_player_id,
+                                )
+                                upcoming = next(
+                                    (p for p in players if p.id == upcoming_id),
+                                    None,
+                                )
+                                if upcoming is not None:
+                                    content += (
+                                        f"\n\nC'est au tour de "
+                                        f"{upcoming.display_name} d'agir : "
+                                        f"adresse-lui les options qui suivent."
+                                    )
+                                fallen = [p for p in players if not p.alive]
+                                if fallen:
+                                    content += (
+                                        "\nHors de combat : "
+                                        + ", ".join(p.display_name for p in fallen)
+                                        + " (ils ne jouent plus de tour)."
+                                    )
                             content += f"\n\nVoici un exemple de réponse au format JSON attendu:\n{json_exemple.model_dump()}\n\n"
                         else:
                             # Scène finale : pas d'exemple avec options, qui
@@ -756,22 +850,15 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
             game.actual_turn += 1
             game.phase = models.Phase.PLAYER
 
-            # On passe au joueur suivant
+            # La scène et les options sont prêtes : le tour passe au
+            # personnage VIVANT suivant (en coopératif, les hors de combat
+            # sont sautés). En solo, le tour reste au même personnage. La
+            # rotation n'a lieu qu'ICI : le tour joueur ne fait que changer
+            # de phase (sinon on tournerait deux fois par manche).
             players_sorted = sorted(players, key=lambda p: p.order)
-            actual_player = next(
-                (p for p in players_sorted if p.id == game.current_player_id), None
+            game.current_player_id = _next_alive_player(
+                players_sorted, game.current_player_id
             )
-
-            if actual_player is None:
-                raise HTTPException(status_code=500, detail="Current player not found")
-
-            current_index = next(
-                (i for i, p in enumerate(players_sorted) if p.id == actual_player.id),
-                None,
-            )
-            if current_index is not None:
-                next_index = (current_index + 1) % len(players_sorted)
-                game.current_player_id = players_sorted[next_index].id
 
             await crud.update_game(db, game)
 

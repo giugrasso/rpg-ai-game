@@ -1,4 +1,5 @@
 from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.db import async_session
 from app.models import (
@@ -42,70 +43,62 @@ async def init_game_master():
         logger.info("Game master profile created.")
 
 
-async def init_first_scenario():
-    async with async_session() as session:  # type: ignore
-        result = await session.execute(
-            select(Scenario).where(Scenario.name == "L'ile des dinosaures")
-        )
-
-        existing = result.scalars().first()
-        if existing:
-            logger.info("Initial scenario already exists.")
-            return
-
-        scenario_data = ScenarioSchema(
-            name="L'ile des dinosaures",
-            description="Une ile mystérieuse peuplée de dinosaures issus d'une expérience scientifique.",
-            objectives="Survivre, trouver le scientifique George, et atteindre l'héliport.",
-            mode=GameMode.PVE,
-            max_players=4,
-            roles=[
-                CharacterRoleSchema(
-                    name="Chasseur",
-                    stats={
-                        "force": 18,
-                        "intelligence": 12,
-                        "charisme": 14,
-                        "courage": 16,
-                        "chance": 10,
-                    },
-                    description="Utilise des armes à feu et des pièges",
-                ),
-                CharacterRoleSchema(
-                    name="Scientifique",
-                    stats={
-                        "force": 10,
-                        "intelligence": 18,
-                        "charisme": 14,
-                        "courage": 12,
-                        "chance": 12,
-                    },
-                    description="Connaissances en biologie et chimie",
-                ),
-                CharacterRoleSchema(
-                    name="Médecin",
-                    stats={
-                        "force": 12,
-                        "intelligence": 16,
-                        "charisme": 14,
-                        "courage": 14,
-                        "chance": 10,
-                    },
-                    description="Soigne les blessures et maladies",
-                ),
-                CharacterRoleSchema(
-                    name="Explorateur",
-                    stats={
-                        "force": 14,
-                        "intelligence": 14,
-                        "charisme": 12,
-                        "courage": 16,
-                        "chance": 12,
-                    },
-                    description="Expert en survie et navigation",
-                ),
-            ],
-            context="""
+def _dinosaur_scenario() -> ScenarioSchema:
+    """« L'île des dinosaures » : survie sur une île peuplée de sujets
+    d'expérimentation échappés (scénario historique du jeu)."""
+    return ScenarioSchema(
+        name="L'ile des dinosaures",
+        description="Une ile mystérieuse peuplée de dinosaures issus d'une expérience scientifique.",
+        objectives="Survivre, trouver le scientifique George, et atteindre l'héliport.",
+        mode=GameMode.PVE,
+        max_players=4,
+        roles=[
+            CharacterRoleSchema(
+                name="Chasseur",
+                stats={
+                    "force": 18,
+                    "intelligence": 12,
+                    "charisme": 14,
+                    "courage": 16,
+                    "chance": 10,
+                },
+                description="Utilise des armes à feu et des pièges",
+            ),
+            CharacterRoleSchema(
+                name="Scientifique",
+                stats={
+                    "force": 10,
+                    "intelligence": 18,
+                    "charisme": 14,
+                    "courage": 12,
+                    "chance": 12,
+                },
+                description="Connaissances en biologie et chimie",
+            ),
+            CharacterRoleSchema(
+                name="Médecin",
+                stats={
+                    "force": 12,
+                    "intelligence": 16,
+                    "charisme": 14,
+                    "courage": 14,
+                    "chance": 10,
+                },
+                description="Soigne les blessures et maladies",
+            ),
+            CharacterRoleSchema(
+                name="Explorateur",
+                stats={
+                    "force": 14,
+                    "intelligence": 14,
+                    "charisme": 12,
+                    "courage": 16,
+                    "chance": 12,
+                },
+                description="Expert en survie et navigation",
+            ),
+        ],
+        context="""
 **Contexte connu des joueurs:**
 Vous venez de débarquer de nuit dans un petit port de pêcheur d'une île tropicale isolée de 20 km², après avoir répondu à un appel de détresse lancé par une station de recherche scientifique.
 Le message était incomplet, mais mentionnait une "urgence biologique" et une évacuation par héliport au centre de l'île.
@@ -159,29 +152,188 @@ Votre mission initiale : localiser le Dr. George, le responsable de la station, 
   2. Puis des **aperçus** (queue qui disparaît dans les buissons).
   3. Enfin, une **rencontre claire** (ex : un raptor bloquant le chemin de l'héliport).
 """,
-        )
+    )
 
-        # Crée le scénario
-        db_scenario = Scenario(
-            name=scenario_data.name,
-            description=scenario_data.description,
-            objectives=scenario_data.objectives,
-            mode=scenario_data.mode,
-            max_players=scenario_data.max_players,
-            context=scenario_data.context,
-            roles=[
-                ScenarioRole(
-                    scenario_id=None,  # sera rempli par la relation
-                    name=r.name,
-                    stats=r.stats,
-                    description=r.description,
-                )
-                for r in scenario_data.roles
-            ],
-        )
 
-        session.add(db_scenario)
-        await session.commit()
-        await session.refresh(db_scenario)
+def _citadel_scenario() -> ScenarioSchema:
+    """« La Citadelle des Ombres » : donjon necromantique pensé pour le
+    coopératif (PvE, jusqu'à 4 personnages — un profil par joueur)."""
+    return ScenarioSchema(
+        name="La Citadelle des Ombres",
+        description=(
+            "Une citadelle maudite est réapparue dans les brumes : un "
+            "nécromancien y retient le Cœur de l'Aube, artefact qui protège "
+            "l'équilibre de la vallée."
+        ),
+        objectives=(
+            "Traverser les étages de la citadelle, récupérer le Cœur de "
+            "l'Aube et vaincre Malachar le Nécromancien."
+        ),
+        mode=GameMode.PVE,
+        max_players=4,
+        roles=[
+            CharacterRoleSchema(
+                name="Guerrier",
+                stats={
+                    "force": 18,
+                    "intelligence": 10,
+                    "charisme": 12,
+                    "courage": 16,
+                    "chance": 10,
+                },
+                description="Lame et bouclier, en première ligne de la mêlée",
+            ),
+            CharacterRoleSchema(
+                name="Voleuse",
+                stats={
+                    "force": 12,
+                    "intelligence": 14,
+                    "charisme": 14,
+                    "courage": 14,
+                    "chance": 16,
+                },
+                description="Serrures, pièges désamorcés et coups sûrs",
+            ),
+            CharacterRoleSchema(
+                name="Mage",
+                stats={
+                    "force": 8,
+                    "intelligence": 18,
+                    "charisme": 12,
+                    "courage": 10,
+                    "chance": 12,
+                },
+                description=(
+                    "Maîtrise des arts arcaniques : flammes et défenses"
+                ),
+            ),
+            CharacterRoleSchema(
+                name="Prêtresse",
+                stats={
+                    "force": 12,
+                    "intelligence": 14,
+                    "charisme": 16,
+                    "courage": 14,
+                    "chance": 10,
+                },
+                description="Lumière sacrée : soins et résistance au mal",
+            ),
+        ],
+        context="""
+**Contexte connu des joueurs:**
+Le royaume de Val-Mir agonise. Il y a trois nuits, le **Cœur de l'Aube** —
+l'artefact sacré qui protège l'équilibre de la vallée — a été volé au temple
+d'Auray par **Malachar le Nécromancien**, un ancien apprenti du temple. Depuis,
+une brume froide ronge les champs, le bétail meurt dans son sommeil et les
+puits commencent à geler. On sait que Malachar s'est réfugié dans la
+**Citadelle des Ombres**, forteresse ancestrale qui avait disparu des cartes il
+y a un siècle... et qui vient de réapparaître au col de Brume-Noire, sous une
+brume qui ne se lève jamais.
+Votre mission : récupérer l'artefact avant que la vallée ne meure à son tour.
 
-        logger.info("Initial scenario with roles created.")
+**Ce que les joueurs ignorent (à découvrir via l'exploration) :**
+- La citadelle est **vivante** : ses pierres se déplacent la nuit, les couloirs
+  changent de place — un labyrinthe qui éprouve ceux qui y entrent.
+- Malachar **lie sa vie au Cœur de l'Aube** : tant qu'il tient l'artefact, les
+  lames ne peuvent le tuer... mais le rituel qui le sustente repose sur
+  **trois ancrages** (un brasero, un crâne, un miroir d'obsidienne) : en
+  détruire un affaiblit nettement le nécromancien.
+- La garnison de la citadelle n'est pas morte : les **Obligés du Serment**,
+  chevaliers liés par serment à la forteresse, patrouillent encore les salles —
+  à demi-conscients, infatigables, et leurs armures vides font peur.
+- Le lieutenant de Malachar, la trappeuse **Ysolde**, attend son moment pour le
+  trahir... si les aventuriers la trouvent avant lui, dans les cryptes.
+- Le **rituel** qui soude Malachar à l'artefact aura lieu au sommet du donjon,
+  **à la prochaine aube** — une échéance que le maître de jeu doit faire
+  sentir (la brume s'épaissit, les Obligés s'agitent...).
+
+**Éléments clés à découvrir :**
+- **La carte** : une carte à moitié brûlée dans les archives du temple montre
+  la citadelle — mais les pierres ont bougé depuis.
+- **Les cryptes** (niveau -1) : le repos des chevaliers fondateurs. Indices
+  sur le Serment et Ysolde ; une **clef d'argent** ouvre la porte du niveau
+  suivant.
+- **La grande salle** (niveau 0) : le banquet des Obligés — combat épique ou
+  infiltration, au choix des joueurs.
+- **Le laboratoire de l'alchimiste** (niveau 1) : la cachette d'Ysolde. Elle y
+  révèle le secret du rituel et confie, si les joueurs gagnent sa confiance, le
+  **brise-crâne** (un flacon de glace noire) capable de détruire un ancrage.
+- **Le donjon** (sommet) : Malachar et le Cœur de l'Aube. L'affrontement
+  final : l'acier seul ne suffit pas — il faut avoir brisé les ancrages, ou
+  saisir l'artefact pendant la pause du rituel.
+
+**Ambiance à instaurer :**
+- **Froid et silence** : chaque bruit résonne dans les pierres ; la brume
+  dehors s'épaissit à chaque heure qui passe.
+- **Lumière** : les torches brûlent d'une flamme pâle dans la citadelle ; le
+  Cœur de l'Aube, lui, répand une lumière **dorée** qui repousse les ombres.
+- **Indices environnementaux** : des armures laissées debout, des tours de
+  garde vides, des griffures dans la pierre (celles de ceux qui ne sont pas
+  revenus...).
+
+**Objectif caché (pour le MJ) :**
+- Malachar croit libérer la vallée de la « tyrannie de la lumière » ; en
+  réalité, le rituel la consume. Briser les ancrages libère le royaume — et
+  ôte son invulnérabilité au nécromancien.
+- Ysolde peut devenir alliée : elle déteste Malachar depuis qu'il a sacrifié
+  sa propre guilde au rituel.
+- La miséricorde est possible : désarmé et brisé, Malachar peut être épargné...
+  l'épilogue dépendra du choix des joueurs.
+
+**Ton en tant que MJ :**
+- Décris la citadelle comme **majestueuse et funéraire** : voûtes de pierre,
+  bannières fanées, banquets figés depuis un siècle.
+- Utilise des **métaphores** pour les Obligés :
+  - *« Le froissement d'une armure vide qui avance sans jambes. »*
+  - *« Un serment qui pourrit lentement, mais qui ne lâche jamais. »*
+- Révèle la vérité **progressivement** : d'abord le froid et les camps
+  abandonnés, puis la patrouille des Obligés, ensuite les cryptes et Ysolde,
+  enfin le rituel au sommet.
+- Les combats doivent être **épiques** : duels contre les Obligés, vague dans
+  la grande salle, face-à-face final avec un nécromancien qui plie les pierres
+  elles-mêmes.
+""",
+    )
+
+
+async def _seed_scenario(session: AsyncSession, data: ScenarioSchema) -> None:
+    """Crée un scénario (avec ses rôles) s'il n'existe pas déjà (par nom).
+
+    Seeding idempotent : les bases existantes conservent leurs données, les
+    nouvelles installations reçoivent tous les scénarios du jeu.
+    """
+    result = await session.execute(
+        select(Scenario).where(Scenario.name == data.name)
+    )
+    if result.scalars().first():
+        logger.info(f"Scenario already exists: {data.name}")
+        return
+
+    scenario = Scenario(
+        name=data.name,
+        description=data.description,
+        objectives=data.objectives,
+        mode=data.mode,
+        max_players=data.max_players,
+        context=data.context,
+        roles=[
+            ScenarioRole(
+                scenario_id=None,  # sera rempli par la relation
+                name=r.name,
+                stats=r.stats,
+                description=r.description,
+            )
+            for r in data.roles
+        ],
+    )
+    session.add(scenario)
+    await session.commit()
+    await session.refresh(scenario)
+    logger.info(f"Scenario with roles created: {data.name}")
+
+
+async def init_scenarios():
+    """Seed des scénarios proposés au jeu (idempotent, par nom)."""
+    async with async_session() as session:  # type: ignore
+        await _seed_scenario(session, _dinosaur_scenario())
+        await _seed_scenario(session, _citadel_scenario())

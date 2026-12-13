@@ -1,30 +1,30 @@
 import { Button, Form } from 'react-bootstrap'
-import { useNarrationAudio } from '../hooks/useNarrationAudio'
-
-interface NarrationPlayerProps {
-  text: string | undefined
-}
+import { useNarration } from '../state/useNarration'
 
 /**
  * Contrôles de lecture vocale de la narration (Web Speech API) :
- * écoute, pause/reprise, réécoute depuis le début, et choix de la voix.
+ * écoute, pause/reprise, réécoute depuis le début, choix de la voix, et
+ * case « Lecture automatique » (lecture au survol de la zone de jeu).
  * Le composant ne s'affiche pas si le navigateur ne propose pas de
- * synthèse vocale.
+ * synthèse vocale ou s'il n'y a pas encore de narration.
  */
-export function NarrationPlayer({ text }: NarrationPlayerProps) {
+export function NarrationPlayer() {
   const {
     supported,
+    text,
     state,
     segmentIndex,
     segmentCount,
     voices,
     voiceURI,
     selectVoice,
+    autoRead,
+    setAutoRead,
     play,
     pause,
     resume,
     stop,
-  } = useNarrationAudio(text)
+  } = useNarration()
 
   if (!supported || !text) return null
 
@@ -112,6 +112,18 @@ export function NarrationPlayer({ text }: NarrationPlayerProps) {
           ))}
         </Form.Select>
       )}
+
+      {/* Lecture au survol : la narration démarre/reprend au passage de la
+          souris sur la zone de jeu, et se met en pause au départ. */}
+      <Form.Check
+        type="checkbox"
+        id="narration-auto-read"
+        className="narration-autoread"
+        label="Lecture automatique"
+        checked={autoRead}
+        onChange={(event) => setAutoRead(event.target.checked)}
+        title="Au survol de la narration ou des options : la lecture démarre ou se poursuit. En quittant la zone : elle se met en pause."
+      />
 
       {state !== 'idle' && segmentCount > 0 && (
         <span className="narration-progress" aria-hidden="true">

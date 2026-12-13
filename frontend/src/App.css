@@ -214,6 +214,18 @@ h2 {
   font-size: 0.85rem;
 }
 
+/* Case « Lecture automatique » : alignée à droite de la barre de contrôles. */
+.narration-autoread {
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.narration-autoread .form-check-input,
+.narration-autoread .form-check-label {
+  cursor: pointer;
+}
+
 .narration-live {
   width: 8px;
   height: 8px;

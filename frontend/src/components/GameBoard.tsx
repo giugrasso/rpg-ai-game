@@ -40,7 +40,7 @@ export function GameBoard({ game, history }: GameBoardProps) {
           {lastNarration || "La partie va commencer..."}
         </div>
 
-        <NarrationPlayer text={lastNarration} />
+        <NarrationPlayer />
 
         {logEntries.length > 0 && (
           <>

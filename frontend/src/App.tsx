@@ -20,6 +20,7 @@ import { DiceRollOverlay } from './components/DiceRollOverlay'
 import { GameBoard } from './components/GameBoard'
 import { GMWriting } from './components/GMWriting'
 import { PlayerStats } from './components/PlayerStats'
+import { NarrationHoverZone, NarrationProvider } from './state/NarrationContext'
 import {
   DiceRoll,
   Game,
@@ -461,6 +462,8 @@ function App() {
     .reverse()
     .find((h) => h.action_role === 'assistant')
   const currentOptions = lastAssistant?.result.options ?? []
+  // Dernière narration du maître de jeu : lue par le lecteur vocal.
+  const lastNarration = lastAssistant?.result.narration
   const isPlayerTurn = game.phase === 'PLAYER'
   const progressPercent = Math.round(
     (game.successed_turns / game.max_successed_turns) * 100
@@ -533,54 +536,58 @@ function App() {
 
         <Row className="g-4">
           <Col md={8}>
-            <GameBoard game={game} history={history} />
+            <NarrationProvider text={lastNarration}>
+              <NarrationHoverZone>
+                <GameBoard game={game} history={history} />
 
-            {gameOver ? (
-              isVictory ? (
-                <Alert variant="success" className="mt-3">
-                  <h5>🏁 Objectif atteint !</h5>
-                  <p className="mb-2">
-                    Les joueurs ont atteint le but du scénario.
-                  </p>
-                  <Button variant="outline-success" onClick={resetToMenu}>
-                    Retour au menu
-                  </Button>
-                </Alert>
-              ) : (
-                <Alert variant="danger" className="mt-3">
-                  <h5>💀 Partie perdue</h5>
-                  <p className="mb-2">
-                    {fallenPlayer
-                      ? `${fallenPlayer.display_name} est tombé au combat : l'aventure s'arrête ici.`
-                      : "L'aventure s'arrête ici."}
-                  </p>
-                  <Button variant="outline-danger" onClick={resetToMenu}>
-                    Retour au menu
-                  </Button>
-                </Alert>
-              )
-            ) : writing ? (
-              <GMWriting label="Le maître de jeu écrit le récit" />
-            ) : isPlayerTurn ? (
-              currentOptions.length > 0 ? (
-                <ActionOptions
-                  options={currentOptions}
-                  player={currentPlayer ?? players[0]}
-                  onSelectOption={chooseOption}
-                  disabled={busy}
-                />
-              ) : (
-                <Button variant="primary" size="lg" onClick={playAiTurn}>
-                  Continuer l’aventure
-                </Button>
-              )
-            ) : (
-              <div className="d-grid gap-2 mt-3">
-                <Button variant="primary" size="lg" onClick={playAiTurn}>
-                  🎲 Jouer le tour du maître de jeu
-                </Button>
-              </div>
-            )}
+                {gameOver ? (
+                  isVictory ? (
+                    <Alert variant="success" className="mt-3">
+                      <h5>🏁 Objectif atteint !</h5>
+                      <p className="mb-2">
+                        Les joueurs ont atteint le but du scénario.
+                      </p>
+                      <Button variant="outline-success" onClick={resetToMenu}>
+                        Retour au menu
+                      </Button>
+                    </Alert>
+                  ) : (
+                    <Alert variant="danger" className="mt-3">
+                      <h5>💀 Partie perdue</h5>
+                      <p className="mb-2">
+                        {fallenPlayer
+                          ? `${fallenPlayer.display_name} est tombé au combat : l'aventure s'arrête ici.`
+                          : "L'aventure s'arrête ici."}
+                      </p>
+                      <Button variant="outline-danger" onClick={resetToMenu}>
+                        Retour au menu
+                      </Button>
+                    </Alert>
+                  )
+                ) : writing ? (
+                  <GMWriting label="Le maître de jeu écrit le récit" />
+                ) : isPlayerTurn ? (
+                  currentOptions.length > 0 ? (
+                    <ActionOptions
+                      options={currentOptions}
+                      player={currentPlayer ?? players[0]}
+                      onSelectOption={chooseOption}
+                      disabled={busy}
+                    />
+                  ) : (
+                    <Button variant="primary" size="lg" onClick={playAiTurn}>
+                      Continuer l’aventure
+                    </Button>
+                  )
+                ) : (
+                  <div className="d-grid gap-2 mt-3">
+                    <Button variant="primary" size="lg" onClick={playAiTurn}>
+                      🎲 Jouer le tour du maître de jeu
+                    </Button>
+                  </div>
+                )}
+              </NarrationHoverZone>
+            </NarrationProvider>
           </Col>
 
           {/* Stats des joueurs */}

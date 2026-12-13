@@ -1,5 +1,6 @@
 import { Button, Card } from 'react-bootstrap'
 import { Option, Player } from '../types/gameTypes'
+import { useNarration } from '../state/useNarration'
 
 interface ActionOptionsProps {
   options: Option[]
@@ -14,6 +15,10 @@ export function ActionOptions({
   onSelectOption,
   disabled = false,
 }: ActionOptionsProps) {
+  // Lecture vocale au survol : chaque option énonce sa description (la
+  // narration principale reprend sa position une fois la souris revenue).
+  const { hoverOption } = useNarration()
+
   // Déterminer le type d'option pour le style
   const getOptionType = (option: Option) => {
     if (option.health_point_change < 0) return 'danger'
@@ -54,6 +59,8 @@ export function ActionOptions({
                 className={`option-card option-${getOptionType(option)} ${
                   disabled ? 'opacity-50' : ''
                 }`}
+                data-narration-option
+                onMouseEnter={() => hoverOption(option.description)}
                 onClick={() => !disabled && onSelectOption(option.id)}
                 style={disabled ? { pointerEvents: 'none' } : undefined}
               >

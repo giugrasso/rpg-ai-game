@@ -1,11 +1,13 @@
 import { createContext, useContext } from 'react'
-import type { NarrationState } from '../hooks/useNarrationAudio'
+import type { NarrationState, NarrationTarget } from '../hooks/useNarrationAudio'
 
 export interface NarrationContextValue {
   /** La narration courante (dernière entrée du maître de jeu). */
   text?: string
   supported: boolean
   state: NarrationState
+  /** Ce que la synthèse énonce actuellement : narration principale ou option. */
+  target: NarrationTarget
   segmentIndex: number
   segmentCount: number
   voices: SpeechSynthesisVoice[]
@@ -15,11 +17,17 @@ export interface NarrationContextValue {
   pause: () => void
   resume: () => void
   stop: () => void
+  /** Énonce un texte court (option survolée) sans perdre la position. */
+  speakOption: (text: string) => void
+  /** Reprend la narration principale là où elle avait été interrompue. */
+  resumeMain: () => void
   /** Mode « lecture au survol » : coché par défaut, mémorisé. */
   autoRead: boolean
   setAutoRead: (value: boolean) => void
-  /** Souris entre dans la zone de jeu : lance (ou reprend) la lecture. */
-  hoverEnter: () => void
+  /** Souris sur la zone de jeu / la narration : lance ou reprend la lecture. */
+  hoverMain: () => void
+  /** Souris sur une option : énonce cette option (interrompt la narration). */
+  hoverOption: (text: string) => void
   /** Souris quitte la zone de jeu : met la lecture en pause. */
   hoverLeave: () => void
 }

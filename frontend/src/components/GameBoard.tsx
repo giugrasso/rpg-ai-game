@@ -1,5 +1,8 @@
+import { useMemo } from 'react'
 import { Badge, Card } from 'react-bootstrap'
 import { Game, HistoryEntry } from '../types/gameTypes'
+import { splitIntoSegments } from '../hooks/useNarrationAudio'
+import { useNarration } from '../state/useNarration'
 import { NarrationPlayer } from './NarrationPlayer'
 
 interface GameBoardProps {
@@ -8,6 +11,7 @@ interface GameBoardProps {
 }
 
 export function GameBoard({ game, history }: GameBoardProps) {
+  const { segmentIndex, state, target, hoverMain } = useNarration()
   const assistantEntries = history.filter((h) => h.action_role === 'assistant')
   const lastNarration =
     assistantEntries.length > 0
@@ -16,6 +20,17 @@ export function GameBoard({ game, history }: GameBoardProps) {
 
   // Journal lisible : on exclut l'entrée initiale (prompt brut, player_id=null)
   const logEntries = history.filter((h) => h.player_id !== null)
+
+  // Découpe identique à celle du moteur vocal : un <p> par segment, pour
+  // pouvoir surligner celui en cours de lecture.
+  const segments = useMemo(
+    () => (lastNarration ? splitIntoSegments(lastNarration) : []),
+    [lastNarration]
+  )
+  // Surlignage uniquement quand la narration principale est lue (pas pendant
+  // qu'une option est énoncée, ni au repos). `segmentIndex` est 1-based.
+  const activeIndex =
+    target === 'main' && state !== 'idle' ? segmentIndex - 1 : -1
 
   return (
     <Card className="card-glow mb-4">
@@ -36,8 +51,26 @@ export function GameBoard({ game, history }: GameBoardProps) {
       </Card.Header>
       <Card.Body>
         <Card.Title className="dnd-title">Narration</Card.Title>
-        <div className="parchment-effect narration-text p-3 mb-3">
-          {lastNarration || "La partie va commencer..."}
+        <div
+          className="parchment-effect narration-text p-3 mb-3"
+          onMouseEnter={hoverMain}
+        >
+          {segments.length > 0 ? (
+            segments.map((segment, i) => (
+              <p
+                key={i}
+                className={
+                  i === activeIndex
+                    ? 'narration-segment narration-segment-active'
+                    : 'narration-segment'
+                }
+              >
+                {segment}
+              </p>
+            ))
+          ) : (
+            lastNarration || 'La partie va commencer...'
+          )}
         </div>
 
         <NarrationPlayer />

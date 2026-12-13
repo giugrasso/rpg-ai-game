@@ -196,6 +196,37 @@ h2 {
   color: var(--text);
 }
 
+/* Paragraphes de la narration lus vocalement : un <p> par segment (découpe
+   identique au moteur vocal), avec surlignage du segment en cours de lecture. */
+.narration-segment {
+  white-space: pre-line;
+  margin: 0 0 0.9em 0;
+  padding: 0.12em 0.4em;
+  margin-left: -0.4em;
+  border-radius: 6px;
+  transition: background-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.narration-segment:last-child {
+  margin-bottom: 0;
+}
+
+/* Le paragraphe énoncé s'« illumine » : liseré or + fond doré discret. */
+.narration-segment-active {
+  background: linear-gradient(
+    90deg,
+    rgba(201, 168, 76, 0.18),
+    rgba(201, 168, 76, 0.05)
+  );
+  box-shadow: inset 3px 0 0 var(--gold-bright);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .narration-segment {
+    transition: none;
+  }
+}
+
 /* === Lecteur vocal de la narration === */
 
 .narration-progress {

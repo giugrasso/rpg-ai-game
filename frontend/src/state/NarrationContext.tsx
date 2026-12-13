@@ -59,12 +59,16 @@ export function NarrationProvider({
     }
   }, [])
 
-  const hoverEnter = useCallback(() => {
+  const hoverMain = useCallback(() => {
     if (!autoReadRef.current) return
     clearLeaveTimer()
-    const { state, play, resume } = audioRef.current
-    if (state === 'idle') play()
-    else if (state === 'paused') resume()
+    audioRef.current.resumeMain()
+  }, [clearLeaveTimer])
+
+  const hoverOption = useCallback((optionText: string) => {
+    if (!autoReadRef.current) return
+    clearLeaveTimer()
+    audioRef.current.speakOption(optionText)
   }, [clearLeaveTimer])
 
   const hoverLeave = useCallback(() => {
@@ -87,10 +91,11 @@ export function NarrationProvider({
       text,
       autoRead,
       setAutoRead,
-      hoverEnter,
+      hoverMain,
+      hoverOption,
       hoverLeave,
     }),
-    [audio, text, autoRead, setAutoRead, hoverEnter, hoverLeave]
+    [audio, text, autoRead, setAutoRead, hoverMain, hoverOption, hoverLeave]
   )
 
   return (
@@ -100,13 +105,14 @@ export function NarrationProvider({
 
 /**
  * Zone de survol de l'écran de jeu : lorsque la « lecture automatique » est
- * active, le passage de la souris déclenche (ou reprend) la narration, et le
- * départ de la souris la met en pause.
+ * active, le passage de la souris déclenche (ou reprend) la narration
+ * principale, et le départ de la souris la met en pause. Les options, qu'elle
+ * contient, gèrent leur propre survol (`hoverOption`) pour être énoncées.
  */
 export function NarrationHoverZone({ children }: { children: ReactNode }) {
-  const { hoverEnter, hoverLeave } = useNarration()
+  const { hoverMain, hoverLeave } = useNarration()
   return (
-    <div onMouseEnter={hoverEnter} onMouseLeave={hoverLeave}>
+    <div onMouseEnter={hoverMain} onMouseLeave={hoverLeave}>
       {children}
     </div>
   )

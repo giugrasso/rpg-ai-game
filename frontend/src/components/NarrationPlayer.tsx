@@ -13,6 +13,7 @@ export function NarrationPlayer() {
     supported,
     text,
     state,
+    target,
     segmentIndex,
     segmentCount,
     voices,
@@ -125,7 +126,9 @@ export function NarrationPlayer() {
         title="Au survol de la narration ou des options : la lecture démarre ou se poursuit. En quittant la zone : elle se met en pause."
       />
 
-      {state !== 'idle' && segmentCount > 0 && (
+      {/* Progression de la narration principale (masquée pendant qu'une
+          option est énoncée : sa position n'a plus de sens). */}
+      {target === 'main' && state !== 'idle' && segmentCount > 0 && (
         <span className="narration-progress" aria-hidden="true">
           {state === 'playing' && <span className="narration-live" />}
           {Math.min(segmentIndex, segmentCount)} / {segmentCount}

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 export type NarrationState = 'idle' | 'playing' | 'paused'
+/** Ce que la synthèse vocale énonce actuellement : la narration principale
+ *  (paragraphe par paragraphe) ou une option survolée (lecture ponctuelle). */
+export type NarrationTarget = 'main' | 'option'
 
 // Longueur au-delà de laquelle un énoncé risque d'être coupé par le moteur
 // (~15 s de parole) : au-delà, on active le garde-fou pause()/resume().
@@ -72,11 +75,18 @@ function sortVoices(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
 
 /**
  * Lecture vocale d'une narration via la Web Speech API (synthèse du
- * navigateur, aucun service externe) : lecture, pause/reprise, réécoute.
+ * navigateur, aucun service externe).
  *
- * Le texte est découpé paragraphe par paragraphe (`splitIntoSegments`) ;
- * `play` repart toujours depuis le début (réécoute), `stop` interrompt. Une
- * nouvelle narration (changement de `text`) arrête la lecture en cours.
+ * Deux cibles de lecture :
+ *  - la **narration principale** (`play`/`resumeMain`) : découpée paragraphe
+ *    par paragraphe (`splitIntoSegments`), lue d'une traite ;
+ *  - une **option survolée** (`speakOption`) : lecture ponctuelle d'un texte
+ *    court, qui interrompt la narration principale **sans perdre sa position**
+ *    (`resumeMain` la reprend ensuite).
+ *
+ * Un compteur de génération (`epochRef`) invalide les énoncés asynchrones
+ * obsolètes (boucle de la narration, option) dès qu'une nouvelle lecture
+ * démarre — c'est ce qui permet d'enchaîner narration ↔ option sans coupure.
  *
  * Un garde-fou `pause()`/`resume()` (toutes les ~12 s) maintient vivants les
  * énoncés longs, contre la coupure à ~15 s de certains moteurs ; il ne
@@ -90,6 +100,7 @@ export function useNarrationAudio(text: string | undefined) {
   const supported = 'speechSynthesis' in window
 
   const [state, setState] = useState<NarrationState>('idle')
+  const [target, setTarget] = useState<NarrationTarget>('main')
   const [segmentIndex, setSegmentIndex] = useState(0)
   const [segmentCount, setSegmentCount] = useState(0)
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
@@ -107,6 +118,26 @@ export function useNarrationAudio(text: string | undefined) {
   const voiceRef = useRef<SpeechSynthesisVoice | null>(null)
   const userPausedRef = useRef(false)
   const keepaliveRef = useRef<number | null>(null)
+  // Génération de lecture : incrémentée à chaque nouvel énoncé ; les
+  // callbacks async qui ne la portent plus sont ignorées (lecture obsolète).
+  const epochRef = useRef(0)
+  // Miroirs synchrones de `state`/`target` : la logique de survol s'exécute
+  // entre deux rendus et ne peut pas se fier aux valeurs « render ».
+  const stateRef = useRef<NarrationState>('idle')
+  const targetRef = useRef<NarrationTarget>('main')
+  // Vrai quand la narration principale a été lue jusqu'au bout : le survol ne
+  // la rejoue pas automatiquement (ça reste le rôle du bouton « Réécouter »).
+  const mainFinishedRef = useRef(false)
+
+  const applyState = useCallback((next: NarrationState) => {
+    stateRef.current = next
+    setState(next)
+  }, [])
+
+  const applyTarget = useCallback((next: NarrationTarget) => {
+    targetRef.current = next
+    setTarget(next)
+  }, [])
 
   // Chargement asynchrone des voix (Chrome/Edge déclenchent `voiceschanged`).
   useEffect(() => {
@@ -145,35 +176,44 @@ export function useNarrationAudio(text: string | undefined) {
 
   const stop = useCallback(() => {
     if (!supported) return
+    epochRef.current += 1
     stoppedRef.current = true
     userPausedRef.current = false
+    mainFinishedRef.current = false
+    indexRef.current = 0
+    applyTarget('main')
     clearKeepalive()
     window.speechSynthesis.cancel()
-    setState('idle')
+    applyState('idle')
     setSegmentIndex(0)
-  }, [supported, clearKeepalive])
+  }, [supported, clearKeepalive, applyState, applyTarget])
 
   const speakFrom = useCallback(
     (index: number) => {
       if (!supported) return
+      const epoch = ++epochRef.current
       const synth = window.speechSynthesis
       synth.cancel()
       clearKeepalive()
       stoppedRef.current = false
       userPausedRef.current = false
+      mainFinishedRef.current = false
+      applyTarget('main')
       const segments = segmentsRef.current
       indexRef.current = index
       setSegmentCount(segments.length)
       setSegmentIndex(index + 1)
-      setState('playing')
+      applyState('playing')
 
       const speakNext = () => {
+        if (epoch !== epochRef.current) return
         if (stoppedRef.current) return
         const i = indexRef.current
         if (i >= segments.length) {
           // Fin de la narration.
           clearKeepalive()
-          setState('idle')
+          mainFinishedRef.current = true
+          applyState('idle')
           setSegmentIndex(0)
           return
         }
@@ -186,9 +226,11 @@ export function useNarrationAudio(text: string | undefined) {
 
         // Garde-fou : seul un énoncé long (~15 s+) a besoin de rester vivant.
         utterance.onstart = () => {
+          if (epoch !== epochRef.current) return
           if (segment.length <= LONG_UTTERANCE_CHARS) return
           clearKeepalive()
           keepaliveRef.current = window.setInterval(() => {
+            if (epoch !== epochRef.current) return
             if (stoppedRef.current || userPausedRef.current) return
             try {
               synth.pause()
@@ -199,19 +241,21 @@ export function useNarrationAudio(text: string | undefined) {
           }, KEEPALIVE_INTERVAL_MS)
         }
         utterance.onend = () => {
+          if (epoch !== epochRef.current) return
           clearKeepalive()
           if (stoppedRef.current) return
           indexRef.current += 1
           speakNext()
         }
         utterance.onerror = (event: SpeechSynthesisErrorEvent) => {
+          if (epoch !== epochRef.current) return
           clearKeepalive()
           // « interrupted » / « canceled » : normaux lors d'un arrêt ou
           // d'une réécoute (l'énoncé en cours est annulé).
           if (event.error === 'interrupted' || event.error === 'canceled') {
             return
           }
-          if (!stoppedRef.current) setState('idle')
+          if (!stoppedRef.current) applyState('idle')
         }
         synth.speak(utterance)
       }
@@ -219,10 +263,11 @@ export function useNarrationAudio(text: string | undefined) {
       // Chrome omet parfois le démarrage immédiat d'un énoncé lancé juste
       // après un cancel() : ce bref délai contourne le problème.
       window.setTimeout(() => {
+        if (epoch !== epochRef.current) return
         if (!stoppedRef.current) speakNext()
       }, 60)
     },
-    [supported, clearKeepalive]
+    [supported, clearKeepalive, applyState, applyTarget]
   )
 
   const play = useCallback(() => {
@@ -237,20 +282,90 @@ export function useNarrationAudio(text: string | undefined) {
     if (!supported) return
     userPausedRef.current = true
     window.speechSynthesis.pause()
-    setState('paused')
-  }, [supported])
+    applyState('paused')
+  }, [supported, applyState])
 
   const resume = useCallback(() => {
     if (!supported) return
     userPausedRef.current = false
     window.speechSynthesis.resume()
-    setState('playing')
-  }, [supported])
+    applyState('playing')
+  }, [supported, applyState])
 
   /**
-   * Change la voix : mémorise le choix et, si une lecture est en cours
-   * (ou en pause), repart immédiatement du début avec la nouvelle voix —
-   * l'utilisateur entend aussitôt le rendu.
+   * Reprend (ou lance) la **narration principale** :
+   *  - déjà en cours de lecture → no-op (évite un redémarrage à vide) ;
+   *  - lue jusqu'au bout → no-op (pas de rejeu automatique) ;
+   *  - en pause (cible principale) → reprise là où elle s'était arrêtée ;
+   *  - sinon (au repos, ou une option était lue) → reprise depuis la position
+   *    mémorisée (`indexRef`), sinon depuis le début.
+   */
+  const resumeMain = useCallback(() => {
+    if (!supported || !text) return
+    const currentTarget = targetRef.current
+    const currentState = stateRef.current
+    if (currentTarget === 'main' && currentState === 'playing') return
+    if (mainFinishedRef.current) return
+    if (currentTarget === 'main' && currentState === 'paused') {
+      resume()
+      return
+    }
+    const segments = splitIntoSegments(text)
+    if (segments.length === 0) return
+    segmentsRef.current = segments
+    const idx = Math.max(
+      0,
+      Math.min(indexRef.current, segments.length - 1)
+    )
+    speakFrom(idx)
+  }, [supported, text, resume, speakFrom])
+
+  /**
+   * Énonce un texte court (une option survolée), en **interrompant** la
+   * narration principale sans perdre sa position (`indexRef` est conservé) :
+   * `resumeMain` la reprendra ensuite. Lecture ponctuelle — une fois l'option
+   * énoncée, la narration principale redevient disponible à sa position.
+   */
+  const speakOption = useCallback(
+    (optionText: string) => {
+      if (!supported || !optionText) return
+      const epoch = ++epochRef.current
+      const synth = window.speechSynthesis
+      synth.cancel()
+      clearKeepalive()
+      userPausedRef.current = false
+      applyTarget('option')
+      applyState('playing')
+
+      const utterance = new SpeechSynthesisUtterance(optionText)
+      const voice = voiceRef.current
+      utterance.lang = voice?.lang ?? 'fr-FR'
+      if (voice) utterance.voice = voice
+      utterance.onend = () => {
+        if (epoch !== epochRef.current) return
+        // Option énoncée : la narration principale reste disponible.
+        applyState('idle')
+      }
+      utterance.onerror = (event: SpeechSynthesisErrorEvent) => {
+        if (epoch !== epochRef.current) return
+        if (event.error === 'interrupted' || event.error === 'canceled') {
+          return
+        }
+        applyState('idle')
+      }
+      // Léger délai : évite le problème Chrome de synthèse juste après cancel.
+      window.setTimeout(() => {
+        if (epoch !== epochRef.current) return
+        synth.speak(utterance)
+      }, 0)
+    },
+    [supported, clearKeepalive, applyState, applyTarget]
+  )
+
+  /**
+   * Change la voix : mémorise le choix et, si une lecture de la narration
+   * principale est en cours (ou en pause), repart immédiatement du début avec
+   * la nouvelle voix — l'utilisateur entend aussitôt le rendu.
    */
   const selectVoice = useCallback(
     (uri: string | null) => {
@@ -266,11 +381,16 @@ export function useNarrationAudio(text: string | undefined) {
       const chosen = uri ? voices.find((v) => v.voiceURI === uri) : undefined
       voiceRef.current = chosen ?? voices[0] ?? null
 
-      if (supported && segmentsRef.current.length > 0 && state !== 'idle') {
+      if (
+        supported &&
+        segmentsRef.current.length > 0 &&
+        stateRef.current !== 'idle' &&
+        targetRef.current === 'main'
+      ) {
         speakFrom(0)
       }
     },
-    [voices, supported, speakFrom, state]
+    [voices, supported, speakFrom]
   )
 
   // Nouvelle narration : on arrête la lecture précédente (le lecteur
@@ -284,6 +404,7 @@ export function useNarrationAudio(text: string | undefined) {
     if (!supported) return
     return () => {
       stoppedRef.current = true
+      epochRef.current += 1
       if (keepaliveRef.current !== null) window.clearInterval(keepaliveRef.current)
       window.speechSynthesis.cancel()
     }
@@ -292,6 +413,7 @@ export function useNarrationAudio(text: string | undefined) {
   return {
     supported,
     state,
+    target,
     segmentIndex,
     segmentCount,
     voices,
@@ -301,5 +423,7 @@ export function useNarrationAudio(text: string | undefined) {
     pause,
     resume,
     stop,
+    speakOption,
+    resumeMain,
   }
 }

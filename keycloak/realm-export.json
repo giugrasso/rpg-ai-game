@@ -2,7 +2,8 @@
   "realm": "rpg-ai-game",
   "enabled": true,
   "sslRequired": "none",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
+  "verifyEmail": false,
   "accessTokenLifespan": 3600,
   "ssoSessionMaxLifespan": 28800,
   "clients": [

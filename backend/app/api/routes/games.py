@@ -618,19 +618,39 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
                 # la scène finale — il conclut l'histoire et ne propose plus
                 # d'options (le frontend affichera le bilan de partie).
                 victory = game.successed_turns >= game.max_successed_turns
-                progression_msg = (
-                    "⚠️ La partie est TERMINÉE : les joueurs ont atteint l'objectif. "
-                    "Écris maintenant la SCÈNE FINALE qui boucle l'aventure : l'épilogue "
-                    "(où sont les personnages, ce qu'ils sont devenus, une touche "
-                    "d'émotion). Ne propose AUCUNE option : réponds avec \"options\": [] "
-                    "(liste vide). C'est le tout dernier message de l'histoire."
-                    if victory
-                    else "⚠️ La partie est TERMINÉE : l'aventure s'arrête ici (les "
-                    "joueurs ont échoué). Écris maintenant la SCÈNE FINALE : la "
-                    "conséquence de cet échec et l'épilogue, en bouclant l'histoire. "
-                    "Ne propose AUCUNE option : réponds avec \"options\": [] "
-                    "(liste vide). C'est le tout dernier message de l'histoire."
-                )
+                if victory:
+                    progression_msg = (
+                        "⚠️ La partie est TERMINÉE : les joueurs ont atteint l'objectif. "
+                        "Écris maintenant la SCÈNE FINALE qui boucle l'aventure : l'épilogue "
+                        "(où sont les personnages, ce qu'ils sont devenus, une touche "
+                        "d'émotion). Ne propose AUCUNE option : réponds avec \"options\": [] "
+                        "(liste vide). C'est le tout dernier message de l'histoire."
+                    )
+                else:
+                    # Défaite : les points de vie à zéro (PV <= 0) mettent fin à
+                    # la partie — le personnage est MORT. Le message doit être sans
+                    # ambiguïté : sinon le maître de jeu lit l'« échec » du jet
+                    # comme un contretemps narratif et continue l'action (le
+                    # personnage se relève...) au lieu d'écrire la mort et la fin.
+                    dead_player = next((p for p in players if not p.alive), None)
+                    dead_name = (
+                        dead_player.display_name
+                        if dead_player
+                        else "L'aventurier"
+                    )
+                    progression_msg = (
+                        f"⚠️ PARTIE TERMINÉE — DÉFAITE FATALE : {dead_name} vient "
+                        "de MOURIR (ses points de vie sont tombés à zéro). "
+                        "L'aventure s'achève sur cette mort. CONTRAINTE ABSOLUE : "
+                        "n'écris PAS la suite de l'action, ne fais SURTOUT pas "
+                        "survivre le personnage — il est mort. Narrate sa MORT "
+                        "(la chute, les blessures fatales, le silence) puis "
+                        "l'ÉPILOGUE (une dernière image, ce que devient la "
+                        "légende, une touche d'émotion). Ne propose AUCUNE "
+                        "option : réponds avec \"options\": [] (liste vide). "
+                        "C'est le tout dernier message de l'histoire, aucun "
+                        "retour n'est possible."
+                    )
             # Partie en cours : on adapte le message de progression en fonction
             # de progression_percents — plus les joueurs approchent de 30/30,
             # plus on demande explicitement au maître de jeu de les conduire

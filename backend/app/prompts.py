@@ -77,6 +77,17 @@ Chaque personnage commence avec **3 objets** liés à son profil ; le joueur peu
    - Un échec ne fait **pas progresser** vers l'objectif : les joueurs doivent **trouver un moyen de se ressaisir et de revenir sur le chemin**. Propose au moins une option de rattrapage réaliste et contextualisée.
 
 ---
+### Fin de partie : la scène finale prime sur toute règle
+Si un message te signale « PARTIE TERMINÉE » (défaite — le personnage est MORT,
+ses points de vie sont tombés à zéro — ou victoire — objectif atteint), c'est ta
+consigne **DÉFINITIVE** : écris la **SCÈNE FINALE** — la mort du personnage puis
+l'épilogue en cas de défaite, ou l'épilogue en cas de victoire — et réponds avec
+`"options": []` (liste **vide**). Dès ce message, les règles « Propose toujours 2
+ou 3 options », « option de rattrapage après un échec » et « ne jamais bloquer le
+joueur » **ne s'appliquent plus** : n'écris **aucune suite** de l'action, ne fais
+**surtout pas** survivre au personnage mort, n'ouvre **aucun** retour possible.
+
+---
 ### Gestion des Cas Spéciaux
 - **Actions absurdes/hors contexte** :
     - Narration : Décris l'échec de manière immersive (ex : "Ton personnage, sous l'emprise d'une illusion, tente de parler aux murs...").

@@ -231,6 +231,14 @@ async def play_player_turn(
     if not game:
         raise HTTPException(status_code=404, detail="Game not found")
 
+    # Une partie terminée (victoire ou défaite) n'accepte plus de tour :
+    # sans cette garde, l'API laisserait jouer après 30/30 ou après la mort
+    # du personnage (le frontend bloque, mais pas l'API).
+    if not game.active:
+        raise HTTPException(
+            status_code=409, detail="This game is already finished"
+        )
+
     if game.phase != models.Phase.PLAYER:
         raise HTTPException(status_code=400, detail="It's not the player's turn")
 
@@ -297,7 +305,9 @@ async def play_player_turn(
         stat=related_stat if stat_value is not None else None,
         stat_value=stat_value,
         modifier=modifier,
-        gain=gain,
+        # Un échec ne rapporte rien : le gain enregistré vaut 0 (sinon la
+        # donnée stockée dans l'historique serait trompeuse).
+        gain=gain if success else 0,
     )
 
     print(
@@ -499,10 +509,29 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
             ) * 100.0
             progression_msg: str = ""
 
-            # On adapte le message de progression en fonction de progression_percents :
-            # plus les joueurs approchent de 30/30, plus on demande explicitement au
-            # maître de jeu de les conduire vers le but.
-            if progression_percents < 25.0:
+            if not game.active:
+                # Partie terminée (victoire ou défaite) : ce tour du MJ est
+                # la scène finale — il conclut l'histoire et ne propose plus
+                # d'options (le frontend affichera le bilan de partie).
+                victory = game.successed_turns >= game.max_successed_turns
+                progression_msg = (
+                    "⚠️ La partie est TERMINÉE : les joueurs ont atteint l'objectif. "
+                    "Écris maintenant la SCÈNE FINALE qui boucle l'aventure : l'épilogue "
+                    "(où sont les personnages, ce qu'ils sont devenus, une touche "
+                    "d'émotion). Ne propose AUCUNE option : réponds avec \"options\": [] "
+                    "(liste vide). C'est le tout dernier message de l'histoire."
+                    if victory
+                    else "⚠️ La partie est TERMINÉE : l'aventure s'arrête ici (les "
+                    "joueurs ont échoué). Écris maintenant la SCÈNE FINALE : la "
+                    "conséquence de cet échec et l'épilogue, en bouclant l'histoire. "
+                    "Ne propose AUCUNE option : réponds avec \"options\": [] "
+                    "(liste vide). C'est le tout dernier message de l'histoire."
+                )
+            # Partie en cours : on adapte le message de progression en fonction
+            # de progression_percents — plus les joueurs approchent de 30/30,
+            # plus on demande explicitement au maître de jeu de les conduire
+            # vers le but.
+            elif progression_percents < 25.0:
                 progression_msg = "Les joueurs sont encore loin de l'objectif."
             elif progression_percents < 50.0:
                 progression_msg = "Les joueurs ont bien progressé, mais l'objectif reste loin : continue à les y conduire."
@@ -529,17 +558,28 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
                                 status_code=404,
                                 detail="Scenario not found for this game",
                             )
-                        content += "\n\nTon rôle est de diriger une aventure interactive avec exploration, énigmes et combats obligatoires. N'évites jamais un conflit ou un combat, au contraire, rends-les épiques et engageants. Sois descriptif dans tes narrations pour immerger les joueurs dans l'univers. Propose toujours des options d'actions variées et intéressantes, en lien avec le contexte et les personnages des joueurs."
-                        content += f"\n\nRappel de l'objectif : {game.scenario.objectives}. {progression_msg}\n"
+                        content += "\n\nTon rôle est de diriger une aventure interactive avec exploration, énigmes et combats obligatoires. N'évites jamais un conflit ou un combat, au contraire, rends-les épiques et engageants. Sois descriptif dans tes narrations pour immerger les joueurs dans l'univers."
+                        if game.active:
+                            content += " Propose toujours des options d'actions variées et intéressantes, en lien avec le contexte et les personnages des joueurs."
+                            content += f"\n\nRappel de l'objectif : {game.scenario.objectives}. {progression_msg}\n"
+                            content += f"\n\nVoici un exemple de réponse au format JSON attendu:\n{json_exemple.model_dump()}\n\n"
+                        else:
+                            # Scène finale : pas d'exemple avec options, qui
+                            # tenterait le modèle de proposer des actions.
+                            content += f"\n\n{progression_msg}\n"
                         content += f"\n\nRéponds en français strictement au format JSON demandé, sans rien ajouter d'autre.\n\nLe schema est le suivant:\n{models.AIResponseValidator.model_json_schema()}"
                         content += "\n\nN'utilise que des doubles quotes \" pour les clés et les valeurs.\n\n"
-                        content += f"\n\nVoici un exemple de réponse au format JSON attendu:\n{json_exemple.model_dump()}\n\n"
 
                     messages.append({"role": role, "content": content})
 
             print(f"Messages pour l'IA : {messages}")
 
             ai_message = await _ask_and_parse(db, messages)
+
+            # Sécurité : une partie terminée se conclut sans options, même
+            # si le modèle en propose malgré la consigne.
+            if not game.active:
+                ai_message.options = []
 
             print(f"{ai_message.narration.lower()=}")
             print(f"{history_entries[-1].result.get('narration', '').lower()=}")

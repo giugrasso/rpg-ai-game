@@ -21,8 +21,15 @@ export function GameBoard({ game, history }: GameBoardProps) {
       <Card.Header>
         <div className="d-flex justify-content-between align-items-center">
           <span className="stat-value">Tour {game.actual_turn}</span>
-          <Badge bg="primary" className="ms-2 stat-badge">
-            {game.phase === 'PLAYER' ? 'Au tour des joueurs' : 'Au tour du MJ'}
+          <Badge
+            bg={game.active ? 'primary' : 'secondary'}
+            className="ms-2 stat-badge"
+          >
+            {!game.active
+              ? 'Partie terminée'
+              : game.phase === 'PLAYER'
+                ? 'Au tour des joueurs'
+                : 'Au tour du MJ'}
           </Badge>
         </div>
       </Card.Header>

@@ -34,10 +34,17 @@ npm run build   # tsc -b && vite build
 
 - Le backend ne connaît **aucun fournisseur précis** : `app/core/ai.py` construit un client `openai.AsyncOpenAI` avec `base_url=settings.OPENAI_API_BASE` → toute API compatible chat.completions convient.
 - Configuration via le `.env` **à la racine** (`OPENAI_API_BASE` / `OPENAI_API_KEY` / `OPENAI_MODEL`, voir `.env.example`) : Docker Compose l'interpole dans le conteneur backend, et le backend local le lit via pydantic-settings (`env_file="../.env"` relatif au CWD = racine).
-- `initial_data.init_game_master()` seed un **profil en base** (table `AIModel` : `name`, `model` optionnel, `system_prompt`) ; il n'y a plus de modèle personnalisé côté moteur. `games.py` envoie le system prompt à **chaque requête** (`_ask_game_master`), avec override de modèle possible via `AIModel.model`.
+- `initial_data.init_game_master()` seed un **profil en base** (table `AIModel` : `name`, `model` optionnel, `system_prompt`) ; il n'y a plus de modèle personnalisé côté moteur. `games.py` envoie le system prompt à **chaque requête** (`_ask_game_master`), avec override de modèle possible via `AIModel.model`. **Le seed met à jour le `system_prompt` existant** quand `prompts.py` change (sinon les améliorations de prompt n'atteindraient jamais les bases déjà initialisées).
 - Le system prompt vit dans `app/prompts.py` (prompt MJ en français, schéma JSON inclus).
 - L'IA doit répondre en JSON validé par `models.AIResponseValidator` ; réponse invalide = HTTP 500. Moteur non configuré = HTTP 503 ; moteur injoignable/erreur = HTTP 502.
 - Changer de modèle : éditer `.env` (`OPENAI_MODEL`) puis redémarrer le backend. Le profil `game_master` en base n'a de `model` que si un override a été créé.
+
+## Mécanique de jeu (rappel)
+
+- Jet % d100 : l'option réussit si `jet ≤ seuil` ; seuil effectif = base + (stat − 10) × 2, borné 0–100 ; taux 0 % = impossible quelle que soit la stat.
+- Progression `successed_turns` : avance **uniquement sur jet réussi**, gain croissant avec le risque (`1 + int((1 − taux) × 4 + 0.5)` : sûr +1 … désespéré +5 ; **0 sur échec**, y compris dans le dé stocké en historique). 30/30 = victoire ; PV ≤ 0 = défaite.
+- Fin de partie (`active=False`) : l'API refuse tout tour joueur (**409**) ; le tour MJ suivant écrit la **scène finale** (épilogue, `options: []` — consigne au prompt + forçage backend) ; ensuite plus aucun tour possible. Le frontend affiche le bilan victoire/défaite et le badge « Partie terminée ».
+- `game.last_updated` est rafraîchi à chaque `crud.update_game` : le tri « parties récentes » du lobby (« Reprendre une partie ») en dépend.
 
 ## Connexion (OIDC / Keycloak)
 

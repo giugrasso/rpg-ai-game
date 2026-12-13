@@ -24,8 +24,17 @@ async def init_game_master():
         result = await session.execute(
             select(AIModel).where(AIModel.name == GAME_MASTER_NAME)
         )
-        if result.scalars().first():
-            logger.info("Game master profile already exists.")
+        existing = result.scalars().first()
+        if existing:
+            # Le system prompt est géré par le code : s'il évolue, on met à
+            # jour le profil en base (sinon les améliorations de prompt ne
+            # s'appliqueraient jamais aux bases existantes).
+            if existing.system_prompt != SYSTEM_PROMPT:
+                existing.system_prompt = SYSTEM_PROMPT
+                await session.commit()
+                logger.info("Game master profile updated.")
+            else:
+                logger.info("Game master profile already exists.")
             return
 
         session.add(AIModel(name=GAME_MASTER_NAME, system_prompt=SYSTEM_PROMPT))

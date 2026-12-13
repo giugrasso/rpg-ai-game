@@ -233,6 +233,9 @@ async def delete_game(db: AsyncSession, game: Game) -> None:
 
 async def update_game(db: AsyncSession, game: Game) -> Game:
     """Update a game's information in the database."""
+    # Le tri « parties les plus récentes » de l'accueil s'appuie sur ce
+    # champ : il doit refléter la dernière activité, pas la création.
+    game.last_updated = datetime.now(UTC)
     db.add(game)
     await db.commit()
     await db.refresh(game)

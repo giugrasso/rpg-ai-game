@@ -20,7 +20,7 @@ def _inventory_line(player: models.Player) -> str:
     """Inventaire du joueur tel qu'il est présenté au maître de jeu."""
     items = player.items or []
     if not items:
-        return "aucun objet"
+        return "no items"
     return ", ".join(str(it.get("name", "?")) for it in items)
 
 
@@ -97,7 +97,7 @@ def _parse_ai_response(
             last_error = exc
             continue
         if not message.options and not allow_empty_options:
-            last_error = ValueError("aucune option proposée")
+            last_error = ValueError("no option proposed")
             continue
         return message
 
@@ -108,13 +108,13 @@ def _parse_ai_response(
             status_code=500,
             detail=(
                 f"Invalid response format from AI: {last_error} "
-                f"(littéral Python : {exc})\nRaw: {raw}"
+                f"(Python literal: {exc})\nRaw: {raw}"
             ),
         ) from exc
     if not message.options and not allow_empty_options:
         raise HTTPException(
             status_code=500,
-            detail=f"Invalid response format from AI: aucune option proposée\nRaw: {raw}",
+            detail=f"Invalid response format from AI: no option proposed\nRaw: {raw}",
         )
     return message
 
@@ -143,13 +143,13 @@ async def _ask_and_parse(
             if attempt == attempts - 1:
                 raise
             retry_msg = (
-                "Ta réponse n'est pas exploitable : elle doit être un "
-                "objet JSON. Reformate exactement la même réponse au format "
-                "JSON attendu, sans aucun texte hors du JSON."
+                "Your response is not usable: it must be a "
+                "JSON object. Reformat exactly the same response in the "
+                "expected JSON format, with no text outside the JSON."
             )
             if not allow_empty_options:
                 retry_msg += (
-                    " L'objet doit comporter au moins une option (2 ou 3)."
+                    " The object must include at least one option (2 or 3)."
                 )
             conversation = conversation + [
                 {"role": models.ChatRole.ASSISTANT.value, "content": raw},
@@ -471,9 +471,9 @@ async def play_player_turn(
     stat_note = ""
     if modifier != 0 and related_stat and stat_value is not None:
         stat_note = (
-            f" (seuil de base {base_target} "
-            f"{'relevé' if modifier > 0 else 'abaissé'} à {target} "
-            f"par {related_stat} {stat_value} : {modifier:+d})"
+            f" (base threshold {base_target} "
+            f"{'raised' if modifier > 0 else 'lowered'} to {target} "
+            f"by {related_stat} {stat_value}: {modifier:+d})"
         )
     # Les conséquences chiffrées sont transmises au maître de jeu : il les
     # narrera (blessures, soulagement, efforts) en restant cohérent.
@@ -481,17 +481,17 @@ async def play_player_turn(
     if hp_change > 0 or mp_change > 0:
         gains = []
         if hp_change > 0:
-            gains.append(f"+{hp_change:g} PV")
+            gains.append(f"+{hp_change:g} HP")
         if mp_change > 0:
             gains.append(f"+{mp_change:g} mana")
-        consequence_note = " Gains : " + ", ".join(gains) + "."
+        consequence_note = " Gains: " + ", ".join(gains) + "."
     elif hp_change < 0 or mp_change < 0:
         losses = []
         if hp_change < 0:
-            losses.append(f"{hp_change:g} PV")
+            losses.append(f"{hp_change:g} HP")
         if mp_change < 0:
             losses.append(f"{mp_change:g} mana")
-        consequence_note = " Pertes : " + ", ".join(losses) + "."
+        consequence_note = " Losses: " + ", ".join(losses) + "."
     history_entry = models.History(
         game_id=game.id,
         player_id=actual_player.id,
@@ -499,13 +499,13 @@ async def play_player_turn(
         success=success,
         result={
             "narration": (
-                f"{actual_player.display_name} choisit l'option {option_id} : "
-                f"{option_description}. Jet de dé : {roll} pour un seuil de "
+                f"{actual_player.display_name} chooses option {option_id}: "
+                f"{option_description}. Dice roll: {roll} against a threshold of "
                 f"{target}{stat_note} — "
                 + (
-                    f"réussite ! +{gain} vers l'objectif{consequence_note}"
+                    f"success! +{gain} toward the objective{consequence_note}"
                     if success
-                    else f"échec... aucune progression vers l'objectif{consequence_note}"
+                    else f"failure... no progress toward the objective{consequence_note}"
                 )
             ),
             "options": [],
@@ -549,11 +549,11 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
         raise HTTPException(status_code=404, detail="Game not found")
 
     json_exemple = models.AIResponseValidator(
-        narration="Vous entrez dans une taverne sombre et enfumée, où l'odeur de la bière et du bois vieilli emplit l'air. Au fond de la pièce, un groupe de mercenaires discute à voix basse autour d'une table. Ils semblent nerveux, jetant des regards furtifs vers la porte.",
+        narration="You enter a dark, smoky tavern, where the smell of ale and aged wood fills the air. At the back of the room, a group of mercenaries talks in low voices around a table. They seem nervous, casting furtive glances toward the door.",
         options=[
             models.Option(
                 id=1,
-                description="Vous vous approchez du groupe de mercenaires et demandez s'ils ont besoin d'aide.",
+                description="You approach the group of mercenaries and ask if they need help.",
                 success_rate=0.7,
                 health_point_change=0.0,
                 mana_point_change=0.0,
@@ -561,7 +561,7 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
             ),
             models.Option(
                 id=2,
-                description="Vous décidez de rester à l'écart et d'observer le groupe pour en apprendre plus sur eux.",
+                description="You decide to stay apart and observe the group to learn more about them.",
                 success_rate=0.5,
                 health_point_change=0.0,
                 mana_point_change=0.0,
@@ -569,11 +569,11 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
             ),
             models.Option(
                 id=3,
-                description="Vous commandez une boisson au bar et essayez de vous mêler aux autres clients pour recueillir des informations.",
+                description="You order a drink at the bar and try to mix with the other patrons to gather information.",
                 success_rate=0.6,
                 health_point_change=0.0,
                 mana_point_change=0.0,
-                related_stat="charisme",
+                related_stat="charisma",
             ),
         ],
         # Les événements d'inventaire restent vides dans l'exemple : le
@@ -596,14 +596,14 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
                 )
 
             # Prompt qui permet de souhaiter la bienvenue aux joueurs (en donnant les détails des joueurs à l'IA) dans le scénario
-            prompt = f"Le scénario est le suivant : {scenario.context}.\n\n"
-            prompt += "Les joueurs sont : \n"
+            prompt = f"The scenario is the following: {scenario.context}.\n\n"
+            prompt += "The players are: \n"
             for player in players:
-                prompt += f"\t{player.display_name}, un {player.role} avec {player.hp} points de vie et {player.mp} points de mana. \n"
-                prompt += f"\t\tLes statistiques de {player.display_name} sont : {player.stats} et initiative {player.initiative}. \n"
-                prompt += f"\t\tInventaire de {player.display_name} : {_inventory_line(player)}. \n"
-            prompt += "\n\nSouhaite la **bienvenue aux joueurs** en **introduisant le scénario** et en **rappelant aux joueurs pourquoi ils sont là**, décris la scène en donnant les infos d'où les joueurs sont et ce que les joueurs voient, puis propose des options d'actions possibles au joueur en cours.\n"
-            prompt += f"\n\nRéponds en français strictement au format JSON demandé, sans rien ajouter d'autre.\n\nLe schema est le suivant:\n{models.AIResponseValidator.model_json_schema()}"
+                prompt += f"\t{player.display_name}, a {player.role} with {player.hp} hit points and {player.mp} mana points. \n"
+                prompt += f"\t\t{player.display_name}'s statistics are: {player.stats} and initiative {player.initiative}. \n"
+                prompt += f"\t\t{player.display_name}'s inventory: {_inventory_line(player)}. \n"
+            prompt += "\n\n**Welcome the players** by **introducing the scenario** and **reminding them why they are here**, describe the scene giving the information about where the players are and what they see, then propose possible action options to the current player.\n"
+            prompt += f"\n\nRespond strictly in the requested JSON format, in English, without adding anything else.\n\nThe schema is as follows:\n{models.AIResponseValidator.model_json_schema()}"
 
             # prompt += f"\n\nVoici un exemple de réponse au format JSON attendu:\n{json_exemple.model_dump()}\n\n"
 
@@ -615,11 +615,11 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
             if actual_player is None:
                 raise HTTPException(status_code=500, detail="Current player not found")
 
-            prompt += f"\nC'est le tour de {actual_player.display_name}, qui a l'initiative la plus haute. "
+            prompt += f"\nIt is {actual_player.display_name}'s turn, who has the highest initiative. "
             if len(players) > 1:
                 prompt += (
-                    f"Ils sont {len(players)} à voyager ensemble : chacun son "
-                    "personnage, et ils agissent à tour de rôle. "
+                    f"There are {len(players)} of them travelling together: each "
+                    "with their own character, and they act in turn. "
                 )
 
             print(f"Prompt pour l'IA : {prompt}")
@@ -677,11 +677,11 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
                 victory = game.successed_turns >= game.max_successed_turns
                 if victory:
                     progression_msg = (
-                        "⚠️ La partie est TERMINÉE : les joueurs ont atteint l'objectif. "
-                        "Écris maintenant la SCÈNE FINALE qui boucle l'aventure : l'épilogue "
-                        "(où sont les personnages, ce qu'ils sont devenus, une touche "
-                        "d'émotion). Ne propose AUCUNE option : réponds avec \"options\": [] "
-                        "(liste vide). C'est le tout dernier message de l'histoire."
+                        "⚠️ The game is OVER: the players have reached the objective. "
+                        "Now write the FINAL SCENE that closes the adventure: the epilogue "
+                        "(where the characters are, what they have become, a touch "
+                        "of emotion). Do NOT propose ANY option: respond with \"options\": [] "
+                        "(empty list). This is the very last message of the story."
                     )
                 else:
                     # Défaite : les points de vie à zéro (PV <= 0) mettent fin à
@@ -694,47 +694,47 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
                     fallen = [p for p in players if not p.alive]
                     if len(fallen) > 1:
                         names = ", ".join(p.display_name for p in fallen[:-1])
-                        names += f" et {fallen[-1].display_name}"
-                        fallen_text = f"toute l'équipe est tombée : {names} sont MORTS"
+                        names += f" and {fallen[-1].display_name}"
+                        fallen_text = f"the whole party has fallen: {names} are DEAD"
                     elif fallen:
                         fallen_text = (
-                            f"{fallen[0].display_name} vient de MOURIR "
-                            "(ses points de vie sont tombés à zéro)"
+                            f"{fallen[0].display_name} has just DIED "
+                            "(their hit points reached zero)"
                         )
                     else:
                         fallen_text = (
-                            "l'aventurier vient de MOURIR (ses points de vie "
-                            "sont tombés à zéro)"
+                            "the adventurer has just DIED (their hit points "
+                            "reached zero)"
                         )
                     progression_msg = (
-                        f"⚠️ PARTIE TERMINÉE — DÉFAITE FATALE : {fallen_text}. "
-                        "L'aventure s'achève ici. CONTRAINTE ABSOLUE : "
-                        "n'écris PAS la suite de l'action, ne fais SURTOUT pas "
-                        "survivre les personnages tombés — ils sont morts. "
-                        "Narrate la chute et les blessures fatales, puis "
-                        "l'ÉPILOGUE (une dernière image, ce que devient la "
-                        "légende, une touche d'émotion). Ne propose AUCUNE "
-                        "option : réponds avec \"options\": [] (liste vide). "
-                        "C'est le tout dernier message de l'histoire, aucun "
-                        "retour n'est possible."
+                        f"⚠️ GAME OVER — FATAL DEFEAT: {fallen_text}. "
+                        "The adventure ends here. ABSOLUTE CONSTRAINT: "
+                        "do NOT write the continuation of the action, do NOT "
+                        "above all let the fallen characters survive — they are dead. "
+                        "Narrate the fall and the fatal wounds, then "
+                        "the EPILOGUE (a last image, what becomes of the "
+                        "legend, a touch of emotion). Do NOT propose ANY "
+                        "option: respond with \"options\": [] (empty list). "
+                        "This is the very last message of the story, no "
+                        "return is possible."
                     )
             # Partie en cours : on adapte le message de progression en fonction
             # de progression_percents — plus les joueurs approchent de 30/30,
             # plus on demande explicitement au maître de jeu de les conduire
             # vers le but.
             elif progression_percents < 25.0:
-                progression_msg = "Les joueurs sont encore loin de l'objectif."
+                progression_msg = "The players are still far from the objective."
             elif progression_percents < 50.0:
-                progression_msg = "Les joueurs ont bien progressé, mais l'objectif reste loin : continue à les y conduire."
+                progression_msg = "The players have made good progress, but the objective is still far: keep leading them toward it."
             elif progression_percents < 75.0:
-                progression_msg = "Grâce aux derniers succès, les joueurs se rapprochent de l'objectif : rapproche-les-en un peu plus dans cette scène."
+                progression_msg = "Thanks to the recent successes, the players are drawing closer to the objective: bring them a little closer in this scene."
             elif progression_percents < 90.0:
                 progression_msg = (
-                    "Grâce aux derniers succès, les joueurs approchent de "
-                    "l'objectif : rapproche-les nettement du but dans cette scène."
+                    "Thanks to the recent successes, the players are approaching "
+                    "the objective: bring them clearly closer to the goal in this scene."
                 )
             else:
-                progression_msg = "Les joueurs sont sur le point d'atteindre l'objectif : conduis-les directement au but, la victoire est à portée."
+                progression_msg = "The players are about to reach the objective: lead them directly to the goal, victory is in reach."
 
             history_entries = await crud.get_history_by_game(db, game_id)
             messages = []
@@ -749,10 +749,10 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
                                 status_code=404,
                                 detail="Scenario not found for this game",
                             )
-                        content += "\n\nTon rôle est de diriger une aventure interactive avec exploration, énigmes et combats obligatoires. N'évites jamais un conflit ou un combat, au contraire, rends-les épiques et engageants. Sois descriptif dans tes narrations pour immerger les joueurs dans l'univers."
+                        content += "\n\nYour role is to run an interactive adventure with mandatory exploration, puzzles and combats. Never avoid a conflict or a fight; on the contrary, make them epic and engaging. Be descriptive in your narrations to immerse the players in the world."
                         if game.active:
                             content += " Propose toujours des options d'actions variées et intéressantes, en lien avec le contexte et les personnages des joueurs."
-                            content += f"\n\nRappel de l'objectif : {game.scenario.objectives}. {progression_msg}\n"
+                            content += f"\n\nReminder of the objective: {game.scenario.objectives}. {progression_msg}\n"
                             # L'inventaire du joueur courant est rappelé au
                             # maître de jeu : ses événements d'objets
                             # (items_found / items_lost) doivent s'appuyer
@@ -763,8 +763,7 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
                             )
                             if inventory_player is not None:
                                 content += (
-                                    f"\n\nInventaire de "
-                                    f"{inventory_player.display_name} : "
+                                    f"\n\n{inventory_player.display_name}'s inventory: "
                                     f"{_inventory_line(inventory_player)}."
                                 )
                             # Coopératif : les options qui suivent sont pour le
@@ -783,24 +782,23 @@ async def play_ai_turn(game_id: UUID, db: AsyncSession = Depends(get_session)):
                                 )
                                 if upcoming is not None:
                                     content += (
-                                        f"\n\nC'est au tour de "
-                                        f"{upcoming.display_name} d'agir : "
-                                        f"adresse-lui les options qui suivent."
+                                        f"\n\nIt is {upcoming.display_name}'s turn "
+                                        f"to act: address the following options to them."
                                     )
                                 fallen = [p for p in players if not p.alive]
                                 if fallen:
                                     content += (
-                                        "\nHors de combat : "
+                                        "\nOut of the fight: "
                                         + ", ".join(p.display_name for p in fallen)
-                                        + " (ils ne jouent plus de tour)."
+                                        + " (they no longer take a turn)."
                                     )
-                            content += f"\n\nVoici un exemple de réponse au format JSON attendu:\n{json_exemple.model_dump()}\n\n"
+                            content += f"\n\nHere is an example of a response in the expected JSON format:\n{json_exemple.model_dump()}\n\n"
                         else:
                             # Scène finale : pas d'exemple avec options, qui
                             # tenterait le modèle de proposer des actions.
                             content += f"\n\n{progression_msg}\n"
-                        content += f"\n\nRéponds en français strictement au format JSON demandé, sans rien ajouter d'autre.\n\nLe schema est le suivant:\n{models.AIResponseValidator.model_json_schema()}"
-                        content += "\n\nN'utilise que des doubles quotes \" pour les clés et les valeurs.\n\n"
+                        content += f"\n\nRespond strictly in the requested JSON format, in English, without adding anything else.\n\nThe schema is as follows:\n{models.AIResponseValidator.model_json_schema()}"
+                        content += "\n\nUse only double quotes \" for keys and values.\n\n"
 
                     messages.append({"role": role, "content": content})
 

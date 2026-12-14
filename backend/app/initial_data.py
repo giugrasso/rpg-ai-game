@@ -16,10 +16,10 @@ from .logging_config import logger
 
 
 async def init_game_master():
-    """Seed du profil de maître de jeu par défaut.
+    """Seed the default game master profile.
 
-    Le system prompt est stocké en base (table AIModel) puis envoyé à
-    chaque requête au moteur IA compatible OpenAI (voir app/core/ai.py).
+    The system prompt is stored in the database (AIModel table) then sent
+    with every request to the OpenAI-compatible AI engine (see app/core/ai.py).
     """
     async with async_session() as session:  # type: ignore
         result = await session.execute(
@@ -27,9 +27,9 @@ async def init_game_master():
         )
         existing = result.scalars().first()
         if existing:
-            # Le system prompt est géré par le code : s'il évolue, on met à
-            # jour le profil en base (sinon les améliorations de prompt ne
-            # s'appliqueraient jamais aux bases existantes).
+            # The system prompt is managed by the code: if it evolves, we update
+            # the profile in the database (otherwise prompt improvements would
+            # never reach already-initialised databases).
             if existing.system_prompt != SYSTEM_PROMPT:
                 existing.system_prompt = SYSTEM_PROMPT
                 await session.commit()
@@ -44,275 +44,271 @@ async def init_game_master():
 
 
 def _dinosaur_scenario() -> ScenarioSchema:
-    """« L'île des dinosaures » : survie sur une île peuplée de sujets
-    d'expérimentation échappés (scénario historique du jeu)."""
+    """« Dinosaur Island »: survival on an island populated by escaped
+    experimental subjects (the game's historical scenario)."""
     return ScenarioSchema(
-        name="L'ile des dinosaures",
-        description="Une ile mystérieuse peuplée de dinosaures issus d'une expérience scientifique.",
-        objectives="Survivre, trouver le scientifique George, et atteindre l'héliport.",
+        name="Dinosaur Island",
+        description="A mysterious island populated by dinosaurs born from a scientific experiment.",
+        objectives="Survive, find the scientist George, and reach the heliport.",
         mode=GameMode.PVE,
         max_players=4,
         roles=[
             CharacterRoleSchema(
-                name="Chasseur",
+                name="Hunter",
                 stats={
-                    "force": 18,
+                    "strength": 18,
                     "intelligence": 12,
-                    "charisme": 14,
+                    "charisma": 14,
                     "courage": 16,
-                    "chance": 10,
+                    "luck": 10,
                 },
-                description="Utilise des armes à feu et des pièges",
+                description="Uses firearms and traps",
             ),
             CharacterRoleSchema(
-                name="Scientifique",
+                name="Scientist",
                 stats={
-                    "force": 10,
+                    "strength": 10,
                     "intelligence": 18,
-                    "charisme": 14,
+                    "charisma": 14,
                     "courage": 12,
-                    "chance": 12,
+                    "luck": 12,
                 },
-                description="Connaissances en biologie et chimie",
+                description="Knowledge of biology and chemistry",
             ),
             CharacterRoleSchema(
-                name="Médecin",
+                name="Medic",
                 stats={
-                    "force": 12,
+                    "strength": 12,
                     "intelligence": 16,
-                    "charisme": 14,
+                    "charisma": 14,
                     "courage": 14,
-                    "chance": 10,
+                    "luck": 10,
                 },
-                description="Soigne les blessures et maladies",
+                description="Treats wounds and illnesses",
             ),
             CharacterRoleSchema(
-                name="Explorateur",
+                name="Explorer",
                 stats={
-                    "force": 14,
+                    "strength": 14,
                     "intelligence": 14,
-                    "charisme": 12,
+                    "charisma": 12,
                     "courage": 16,
-                    "chance": 12,
+                    "luck": 12,
                 },
-                description="Expert en survie et navigation",
+                description="Expert in survival and navigation",
             ),
         ],
         context="""
-**Contexte connu des joueurs:**
-Vous venez de débarquer de nuit dans un petit port de pêcheur d'une île tropicale isolée de 20 km², après avoir répondu à un appel de détresse lancé par une station de recherche scientifique.
-Le message était incomplet, mais mentionnait une "urgence biologique" et une évacuation par héliport au centre de l'île.
-Votre mission initiale : localiser le Dr. George, le responsable de la station, et vous rendre à l'héliport pour une extraction d'urgence.
+**Context known to the players:**
+You have just disembarked at night in a small fishing port of an isolated 20 km² tropical island, after answering a distress call sent by a scientific research station.
+The message was incomplete, but mentioned a "biological emergency" and an evacuation by heliport at the centre of the island.
+Your initial mission: locate Dr. George, the station's head, and reach the heliport for an emergency extraction.
 
-**Ce que les joueurs ignorent (à découvrir via l'exploration) :**
-- L'île abritait un **projet de recherche secret** sur la **résurrection d'espèces éteintes**, financé par une organisation inconnue.
-- Une **panne de courant générale** a plongé les installations dans le chaos il y a 48 heures. Depuis, plus aucun contact avec l'extérieur.
-- Les systèmes de sécurité sont hors ligne, et les **portes des enclos de quarantaine** se sont ouvertes...
-- Des **bruits étranges** (grondements, craquements de végétation) résonnent dans la jungle, surtout la nuit.
-- Les rares notes retrouvées parlent de "sujets d'expérience non contrôlés" et de "protocole Ichthyosaure" (un code interne).
+**What the players do not know (to be discovered through exploration):**
+- The island sheltered a **secret research project** on the **resurrection of extinct species**, funded by an unknown organisation.
+- A **general power outage** plunged the facilities into chaos 48 hours ago. Since then, no contact with the outside world.
+- The security systems are offline, and the **quarantine enclosure doors** have opened...
+- **Strange noises** (growls, cracking vegetation) echo through the jungle, especially at night.
+- The few recovered notes speak of "uncontrolled test subjects" and the "Ichthyosaurus protocol" (an internal code).
 
-**Éléments clés à découvrir :**
-- **George** : Le scientifique en chef. D'après les transmissions interceptées, il se dirigeait vers le **bunker central** (près de l'héliport) avec des échantillons "critiques".
-  - *Indices pour le trouver* :
-    - Une carte partielle de l'île (trouvable dans le camp de base) montre un chemin vers le centre.
-    - Des **traces de pas humains** récentes mènent vers les collines centrales.
-    - Des **messages audio** dispersés (via talkies-walkies) mentionnent un "protocole d'urgence activé".
-- **L'héliport** : Situé au cœur de l'île, c'est le seul point d'évacuation. Son générateur de secours clignote encore, visible de loin la nuit.
-  - *Obstacles* :
-    - La jungle est dense, avec des **zones marquées "DANGER - ACCÈS RESTREINT"** (anciens enclos).
-    - Des **câbles électriques arrachés** et des **équipements endommagés** jonchent les sentiers.
-- **Ressources** :
-  - Nourriture et eau sont limitées. Les joueurs devront **piller les caches de la station** ou chasser (avec des risques).
-  - Des **armoires médicales** (dans les avant-postes) contiennent des soins, mais certaines sont vides... ou ouvertes de l'intérieur.
-- **Règles de survie** :
-  - **Jets de dés** : Toute action risquée (escalade, combat, fouille) dépend des stats des joueurs.
-  - **Gestion des ressources** : Un inventaire limité force à faire des choix (ex : garder une lampe torche ou des munitions).
-  - **Rencontres aléatoires** : Des **bruits inexpliqués** (feuillages qui bougent, souffles chauds) peuvent survenir, surtout près des zones restreintes.
+**Key elements to discover:**
+- **George**: the lead scientist. According to intercepted transmissions, he was heading toward the **central bunker** (near the heliport) with "critical" samples.
+  - *Clues to find him*:
+    - A partial map of the island (findable in the base camp) shows a path toward the centre.
+    - Recent **human footprints** lead toward the central hills.
+    - Scattered **audio messages** (via walkie-talkies) mention an "emergency protocol activated".
+- **The heliport**: located at the heart of the island, it is the only evacuation point. Its backup generator still flickers, visible from afar at night.
+  - *Obstacles*:
+    - The jungle is dense, with **zones marked "DANGER - RESTRICTED ACCESS"** (old enclosures).
+    - **Torn power cables** and **damaged equipment** litter the paths.
+- **Resources**:
+  - Food and water are limited. The players will have to **raid the station's caches** or hunt (at risk).
+  - **Medical cabinets** (in the outposts) contain supplies, but some are empty... or opened from the inside.
+- **Survival rules**:
+  - **Dice rolls**: any risky action (climbing, combat, searching) depends on the players' stats.
+  - **Resource management**: a limited inventory forces choices (e.g. keeping a flashlight or ammunition).
+  - **Random encounters**: **unexplained noises** (moving foliage, hot breaths) may occur, especially near restricted zones.
 
-**Ambiance à instaurer :**
-- **Jour** : L'île semble déserte, mais des détails trahissent une présence (ex : branches cassées à 3 mètres de haut, odeurs musquées).
-- **Nuit** : Les bruits s'intensifient. Une **lueur verdâtre** émane parfois des zones restreintes...
-- **Indices environnementaux** :
-  - Des **cages vides** (portes arrachées) près des laboratoires.
-  - Des **cadavres d'animaux** (moutons, singes) partiellement dévorés, avec des morsures anormalement larges.
-  - Des **écrans de surveillance** (si réactivés) montrent des silhouettes se déplaçant rapidement entre les arbres.
+**Atmosphere to establish:**
+- **Day**: the island seems deserted, but details betray a presence (e.g. broken branches 3 metres up, musky odours).
+- **Night**: the noises intensify. A **greenish glow** sometimes emanates from the restricted zones...
+- **Environmental clues**:
+  - **Empty cages** (torn doors) near the laboratories.
+  - **Animal carcasses** (sheep, monkeys) partially devoured, with abnormally wide bite marks.
+  - **Surveillance screens** (if reactivated) show shapes moving quickly between the trees.
 
-**Objectif caché (pour le MJ) :**
-- Les "sujets d'expérience" sont des **dinosaures génétiquement modifiés**, conçus pour être dociles... jusqu'à la panne.
-- George sait comment les neutraliser (via un **émetteur à ultrasons** dans son labo), mais il est blessé et traqué.
-- L'héliport a un **système de verrouillage** nécessitant un code (que George possède).
+**Hidden objective (for the GM):**
+- The "test subjects" are **genetically modified dinosaurs**, designed to be docile... until the outage.
+- George knows how to neutralise them (via an **ultrasonic emitter** in his lab), but he is wounded and hunted.
+- The heliport has a **locking system** requiring a code (which George has).
 
-**Ton en tant que MJ :**
-- Décris l'île comme **belle mais inquiétante** : plages de sable blanc contrastant avec des bâtiments vandalisés, odeurs de jungle mélangées à un **arôme métallique** (sang ? produits chimiques ?).
-- Utilise des **métaphores** pour évoquer les dinosaures sans les nommer :
-  - *"Un grognement sourd fait vibrer le sol, comme un moteur diesel au ralenti."*
-  - *"Une ombre massive passe entre les arbres, trop grande pour un humain..."*
-- Révèle la vérité **progressivement** :
-  1. D'abord des **indices indirects** (empreintes, bruits).
-  2. Puis des **aperçus** (queue qui disparaît dans les buissons).
-  3. Enfin, une **rencontre claire** (ex : un raptor bloquant le chemin de l'héliport).
+**Your tone as GM:**
+- Describe the island as **beautiful but unsettling**: white sand beaches contrasting with vandalised buildings, jungle smells mixed with a **metallic aroma** (blood? chemicals?).
+- Use **metaphors** to evoke the dinosaurs without naming them:
+  - *"A low growl makes the ground vibrate, like a diesel engine idling."*
+  - *"A massive shadow passes between the trees, too large to be human..."*
+- Reveal the truth **progressively**:
+  1. First **indirect clues** (tracks, noises).
+  2. Then **glimpses** (a tail disappearing into the bushes).
+  3. Finally, a **clear encounter** (e.g. a raptor blocking the path to the heliport).
 """,
     )
 
 
 def _citadel_scenario() -> ScenarioSchema:
-    """« La Citadelle des Ombres » : donjon necromantique pensé pour le
-    coopératif (PvE, jusqu'à 4 personnages — un profil par joueur)."""
+    """« The Citadel of Shadows »: a necromancer's dungeon designed for
+    cooperative play (PvE, up to 4 characters — one profile per player)."""
     return ScenarioSchema(
-        name="La Citadelle des Ombres",
+        name="The Citadel of Shadows",
         description=(
-            "Une citadelle maudite est réapparue dans les brumes : un "
-            "nécromancien y retient le Cœur de l'Aube, artefact qui protège "
-            "l'équilibre de la vallée."
+            "A cursed citadel has reappeared in the mists: a necromancer "
+            "holds the Heart of Dawn there, an artefact that protects the "
+            "balance of the valley."
         ),
         objectives=(
-            "Traverser les étages de la citadelle, récupérer le Cœur de "
-            "l'Aube et vaincre Malachar le Nécromancien."
+            "Cross the citadel's floors, recover the Heart of Dawn and "
+            "defeat Malachar the Necromancer."
         ),
         mode=GameMode.PVE,
         max_players=4,
         roles=[
             CharacterRoleSchema(
-                name="Guerrier",
+                name="Warrior",
                 stats={
-                    "force": 18,
+                    "strength": 18,
                     "intelligence": 10,
-                    "charisme": 12,
+                    "charisma": 12,
                     "courage": 16,
-                    "chance": 10,
+                    "luck": 10,
                 },
-                description="Lame et bouclier, en première ligne de la mêlée",
+                description="Blade and shield, on the front line of melee",
             ),
             CharacterRoleSchema(
-                name="Voleuse",
+                name="Rogue",
                 stats={
-                    "force": 12,
+                    "strength": 12,
                     "intelligence": 14,
-                    "charisme": 14,
+                    "charisma": 14,
                     "courage": 14,
-                    "chance": 16,
+                    "luck": 16,
                 },
-                description="Serrures, pièges désamorcés et coups sûrs",
+                description="Locks, disarmed traps and sure strikes",
             ),
             CharacterRoleSchema(
                 name="Mage",
                 stats={
-                    "force": 8,
+                    "strength": 8,
                     "intelligence": 18,
-                    "charisme": 12,
+                    "charisma": 12,
                     "courage": 10,
-                    "chance": 12,
+                    "luck": 12,
                 },
                 description=(
-                    "Maîtrise des arts arcaniques : flammes et défenses"
+                    "Mastery of the arcane arts: flames and defenses"
                 ),
             ),
             CharacterRoleSchema(
-                name="Prêtresse",
+                name="Priestess",
                 stats={
-                    "force": 12,
+                    "strength": 12,
                     "intelligence": 14,
-                    "charisme": 16,
+                    "charisma": 16,
                     "courage": 14,
-                    "chance": 10,
+                    "luck": 10,
                 },
-                description="Lumière sacrée : soins et résistance au mal",
+                description="Sacred light: healing and resistance to evil",
             ),
         ],
         context="""
-**Contexte connu des joueurs:**
-Le royaume de Val-Mir agonise. Il y a trois nuits, le **Cœur de l'Aube** —
-l'artefact sacré qui protège l'équilibre de la vallée — a été volé au temple
-d'Auray par **Malachar le Nécromancien**, un ancien apprenti du temple. Depuis,
-une brume froide ronge les champs, le bétail meurt dans son sommeil et les
-puits commencent à geler. On sait que Malachar s'est réfugié dans la
-**Citadelle des Ombres**, forteresse ancestrale qui avait disparu des cartes il
-y a un siècle... et qui vient de réapparaître au col de Brume-Noire, sous une
-brume qui ne se lève jamais.
-Votre mission : récupérer l'artefact avant que la vallée ne meure à son tour.
+**Context known to the players:**
+The kingdom of Val-Mir is dying. Three nights ago, the **Heart of Dawn** — the
+sacred artefact that protects the balance of the valley — was stolen from the
+temple of Auray by **Malachar the Necromancer**, a former temple apprentice. Since
+then, a cold mist has eaten at the fields, livestock dies in their sleep and the
+wells are starting to freeze. It is known that Malachar has taken refuge in the
+**Citadel of Shadows**, an ancestral fortress that had vanished from maps a
+century ago... and that has just reappeared at the Misty Black Pass, under a
+mist that never lifts.
+Your mission: recover the artefact before the valley dies in turn.
 
-**Ce que les joueurs ignorent (à découvrir via l'exploration) :**
-- La citadelle est **vivante** : ses pierres se déplacent la nuit, les couloirs
-  changent de place — un labyrinthe qui éprouve ceux qui y entrent.
-- Malachar **lie sa vie au Cœur de l'Aube** : tant qu'il tient l'artefact, les
-  lames ne peuvent le tuer... mais le rituel qui le sustente repose sur
-  **trois ancrages** (un brasero, un crâne, un miroir d'obsidienne) : en
-  détruire un affaiblit nettement le nécromancien.
-- La garnison de la citadelle n'est pas morte : les **Obligés du Serment**,
-  chevaliers liés par serment à la forteresse, patrouillent encore les salles —
-  à demi-conscients, infatigables, et leurs armures vides font peur.
-- Le lieutenant de Malachar, la trappeuse **Ysolde**, attend son moment pour le
-  trahir... si les aventuriers la trouvent avant lui, dans les cryptes.
-- Le **rituel** qui soude Malachar à l'artefact aura lieu au sommet du donjon,
-  **à la prochaine aube** — une échéance que le maître de jeu doit faire
-  sentir (la brume s'épaissit, les Obligés s'agitent...).
+**What the players do not know (to be discovered through exploration):**
+- The citadel is **alive**: its stones move at night, the corridors shift — a
+  labyrinth that tests those who enter.
+- Malachar **binds his life to the Heart of Dawn**: as long as he holds the
+  artefact, blades cannot kill him... but the ritual that sustains him rests on
+  **three anchors** (a brazier, a skull, an obsidian mirror): destroying one
+  weakens the necromancer greatly.
+- The citadel's garrison is not dead: the **Sworn of the Oath**, knights bound by
+  oath to the fortress, still patrol the halls — half-conscious, tireless, and
+  their empty armours are frightening.
+- Malachar's lieutenant, the trapstress **Ysolde**, waits for her moment to
+  betray him... if the adventurers find her before he does, in the crypts.
+- The **ritual** that binds Malachar to the artefact will take place at the top
+  of the dungeon, **at the next dawn** — a deadline the game master must make
+  felt (the mist thickens, the Sworn grow restless...).
 
-**Éléments clés à découvrir :**
-- **La carte** : une carte à moitié brûlée dans les archives du temple montre
-  la citadelle — mais les pierres ont bougé depuis.
-- **Les cryptes** (niveau -1) : le repos des chevaliers fondateurs. Indices
-  sur le Serment et Ysolde ; une **clef d'argent** ouvre la porte du niveau
-  suivant.
-- **La grande salle** (niveau 0) : le banquet des Obligés — combat épique ou
-  infiltration, au choix des joueurs.
-- **Le laboratoire de l'alchimiste** (niveau 1) : la cachette d'Ysolde. Elle y
-  révèle le secret du rituel et confie, si les joueurs gagnent sa confiance, le
-  **brise-crâne** (un flacon de glace noire) capable de détruire un ancrage.
-- **Le donjon** (sommet) : Malachar et le Cœur de l'Aube. L'affrontement
-  final : l'acier seul ne suffit pas — il faut avoir brisé les ancrages, ou
-  saisir l'artefact pendant la pause du rituel.
+**Key elements to discover:**
+- **The map**: a half-burned map in the temple's archives shows the citadel —
+  but the stones have moved since.
+- **The crypts** (level -1): the resting place of the founding knights. Clues
+  about the Oath and Ysolde; a **silver key** opens the door to the next level.
+- **The great hall** (level 0): the Sworn's banquet — epic combat or
+  infiltration, at the players' choice.
+- **The alchemist's laboratory** (level 1): Ysolde's hideout. There she
+  reveals the ritual's secret and entrusts, if the players win her trust, the
+  **skull-breaker** (a flask of black ice) capable of destroying an anchor.
+- **The dungeon** (top): Malachar and the Heart of Dawn. The final confrontation:
+  steel alone is not enough — the anchors must be broken, or the artefact seized
+  during the ritual's pause.
 
-**Ambiance à instaurer :**
-- **Froid et silence** : chaque bruit résonne dans les pierres ; la brume
-  dehors s'épaissit à chaque heure qui passe.
-- **Lumière** : les torches brûlent d'une flamme pâle dans la citadelle ; le
-  Cœur de l'Aube, lui, répand une lumière **dorée** qui repousse les ombres.
-- **Indices environnementaux** : des armures laissées debout, des tours de
-  garde vides, des griffures dans la pierre (celles de ceux qui ne sont pas
-  revenus...).
+**Atmosphere to establish:**
+- **Cold and silence**: every noise echoes in the stones; the mist outside
+  thickens with every passing hour.
+- **Light**: the torches burn with a pale flame in the citadel; the Heart of
+  Dawn, meanwhile, radiates a **golden** light that repels the shadows.
+- **Environmental clues**: armours left standing, empty guard towers, scratches
+  in the stone (those of those who did not return...).
 
-**Objectif caché (pour le MJ) :**
-- Malachar croit libérer la vallée de la « tyrannie de la lumière » ; en
-  réalité, le rituel la consume. Briser les ancrages libère le royaume — et
-  ôte son invulnérabilité au nécromancien.
-- Ysolde peut devenir alliée : elle déteste Malachar depuis qu'il a sacrifié
-  sa propre guilde au rituel.
-- La miséricorde est possible : désarmé et brisé, Malachar peut être épargné...
-  l'épilogue dépendra du choix des joueurs.
+**Hidden objective (for the GM):**
+- Malachar believes he is freeing the valley from the "tyranny of light"; in
+  reality, the ritual consumes it. Breaking the anchors frees the kingdom — and
+  strips the necromancer of his invulnerability.
+- Ysolde can become an ally: she has loathed Malachar since he sacrificed her
+  own guild to the ritual.
+- Mercy is possible: disarmed and broken, Malachar can be spared... the
+  epilogue will depend on the players' choice.
 
-**Ton en tant que MJ :**
-- Décris la citadelle comme **majestueuse et funéraire** : voûtes de pierre,
-  bannières fanées, banquets figés depuis un siècle.
-- Utilise des **métaphores** pour les Obligés :
-  - *« Le froissement d'une armure vide qui avance sans jambes. »*
-  - *« Un serment qui pourrit lentement, mais qui ne lâche jamais. »*
-- Révèle la vérité **progressivement** : d'abord le froid et les camps
-  abandonnés, puis la patrouille des Obligés, ensuite les cryptes et Ysolde,
-  enfin le rituel au sommet.
-- Les combats doivent être **épiques** : duels contre les Obligés, vague dans
-  la grande salle, face-à-face final avec un nécromancien qui plie les pierres
-  elles-mêmes.
+**Your tone as GM:**
+- Describe the citadel as **majestic and funereal**: vaults of stone, faded
+  banners, banquets frozen for a century.
+- Use **metaphors** for the Sworn:
+  - *"The rustle of an empty armour advancing without legs."*
+  - *"An oath that slowly rots, but never lets go."*
+- Reveal the truth **progressively**: first the cold and the abandoned camps,
+  then the Sworn's patrol, then the crypts and Ysolde, finally the ritual at the
+  top.
+- Combats must be **epic**: duels against the Sworn, a wave in the great hall, a
+  final face-to-face with a necromancer who bends the very stones.
 """,
     )
 
 
 def _mansion_scenario() -> ScenarioSchema:
-    """« Le Manoir des Trois Clés » : escape game coopératif — les joueurs
-    se réveillent sans mémoire dans un manoir-énigme et doivent found
-    trois clés pour ouvrir la grande porte."""
+    """« The Manor of Three Keys »: a cooperative escape game — the players
+    wake up with no memory in a puzzle manor and must find three keys to open
+    the great door."""
     return ScenarioSchema(
-        name="Le Manoir des Trois Clés",
+        name="The Manor of Three Keys",
         description=(
-            "Après un banquet dont aucun souvenir ne reste, les joueurs se "
-            "réveillent dans un manoir verrouillé. Trois clés — d'argent, "
-            "d'or et de fer — seules peuvent ouvrir la grande porte. Encore "
-            "faut-il les trouver : le manoir propose énigmes et mystères "
-            "à ceux qui veulent partir."
+            "After a banquet of which no memory remains, the players wake up "
+            "in a locked manor. Three keys — of silver, gold and iron — alone "
+            "can open the great door. But they must be found: the manor offers "
+            "puzzles and mysteries to those who wish to leave."
         ),
         objectives=(
-            "Trouver les trois clés (d'argent, d'or et de fer) cachées aux "
-            "trois extrémités du manoir et ouvrir la grande porte avant que "
-            "l'horloge ne sonne trois coups."
+            "Find the three keys (of silver, gold and iron) hidden at the "
+            "three ends of the manor and open the great door before the clock "
+            "strikes three."
         ),
         mode=GameMode.PVE,
         max_players=4,
@@ -320,190 +316,173 @@ def _mansion_scenario() -> ScenarioSchema:
             CharacterRoleSchema(
                 name="Bibliophile",
                 stats={
-                    "force": 8,
+                    "strength": 8,
                     "intelligence": 18,
-                    "charisme": 14,
+                    "charisma": 14,
                     "courage": 12,
-                    "chance": 12,
+                    "luck": 12,
                 },
                 description=(
-                    "Décrypte codes, langues anciennes et archives oubliées"
+                    "Deciphers codes, ancient languages and forgotten archives"
                 ),
             ),
             CharacterRoleSchema(
-                name="Horloger",
+                name="Clockmaker",
                 stats={
-                    "force": 10,
+                    "strength": 10,
                     "intelligence": 16,
-                    "charisme": 12,
+                    "charisma": 12,
                     "courage": 10,
-                    "chance": 16,
+                    "luck": 16,
                 },
-                description="Mécanismes, rouages et ressorts cachés",
+                description="Mechanisms, cogs and hidden springs",
             ),
             CharacterRoleSchema(
                 name="Medium",
                 stats={
-                    "force": 8,
+                    "strength": 8,
                     "intelligence": 12,
-                    "charisme": 18,
+                    "charisma": 18,
                     "courage": 16,
-                    "chance": 14,
+                    "luck": 14,
                 },
                 description=(
-                    "Entend ce que la maison et ses fantômes ont à dire"
+                    "Hears what the house and its ghosts have to say"
                 ),
             ),
             CharacterRoleSchema(
-                name="Serrurière",
+                name="Locksmith",
                 stats={
-                    "force": 16,
+                    "strength": 16,
                     "intelligence": 14,
-                    "charisme": 10,
+                    "charisma": 10,
                     "courage": 14,
-                    "chance": 14,
+                    "luck": 14,
                 },
-                description="Serrures, portes piégées et passages forcés",
+                description="Locks, trapped doors and forced passages",
             ),
         ],
         context="""
-**Contexte connu des joueurs:**
-Le dernier souvenir : un banquet, un vin amer, un toast… Et maintenant,
-quatre inconnus se réveillent dans des chambres différentes d'un manoir, la
-tête vide, sans savoir comment ils y sont arrivés. Aucune sortie : les
-fenêtres sont murées de l'extérieur, la porte d'entrée scellée. Dans chaque
-chambre, une invitation sur carte noire, une seule ligne en lettres dorées :
-« La maison ne rend ses clés qu'à ceux qui savent penser. » La grande porte
-du manoir comporte trois serrures — argent, or, fer — et une plaque :
-« Trois clés, trois épreuves, une sortie. »
+**Context known to the players:**
+The last memory: a banquet, a bitter wine, a toast… And now, four strangers
+wake up in different rooms of a manor, minds empty, not knowing how they got
+there. No way out: the windows are bricked up from the outside, the front door
+sealed. In each room, an invitation on black card, a single line in gold letters:
+"The house returns its keys only to those who know how to think." The manor's
+great door has three locks — silver, gold, iron — and a plaque: "Three keys,
+three trials, one way out."
 
-**Ce que les joueurs ignorent (à découvrir via l'exploration) :**
-- Le manoir est une **boîte à énigmes** : construit il y a un siècle par un
-  ancêtre excentrique, « Le Collectionneur », pour éprouver ses invités… et
-  les garder.
-- Les trois clés sont cachées aux **trois ailes du manoir**, chacune gardée
-  par une **énigme** : la bibliothèque (un chiffre de livres et d'étoiles),
-  la tour de l'horloge (un mécanisme à reconstituer), les caves (un esprit
-  qui ne lâche pas son coffre).
-- La grande porte ne s'ouvre que lorsque **les trois clés sont tournées
-  ensemble** — en trouver une ne suffit pas ; la porte « sent » les autres.
-- L'horloge de la grande salle et les montres de poche trouvées dans les
-  poches des joueurs sont toutes arrêtées sur **11 h 47**. Le manoir semble
-  attendre une heure qui ne vient pas…
-- **Éléonore**, la fille du maître, morte il y a un siècle, hante l'aile
-  ouest : elle aimait les énigmes et aide ceux qui résolvent le secret de
-  sa chambre (son médaillon, sa boîte à musique…).
-- Le banquet n'est pas le hasard : chaque joueur a reçu **la même
-  invitation**, adressée « à celui qui a perdu sa mémoire ». L'un d'eux
-  n'est peut-être pas tout à fait honnête sur sa venue… (carte à jouer par
-  le MJ, avec mystère — jamais en accusation).
+**What the players do not know (to be discovered through exploration):**
+- The manor is a **box of puzzles**: built a century ago by an eccentric
+  ancestor, "the Collector", to test his guests… and to keep them.
+- The three keys are hidden in the **three wings of the manor**, each guarded
+  by a **puzzle**: the library (a cipher of books and stars), the clock tower
+  (a mechanism to reassemble), the cellars (a spirit that will not let go of
+  its chest).
+- The great door opens only when **the three keys are turned together** — finding
+  one is not enough; the door "senses" the others.
+- The great hall's clock and the pocket watches found in the players' pockets
+  are all stopped at **11:47**. The manor seems to be waiting for an hour that
+  never comes…
+- **Eleanor**, the master's daughter, dead for a century, haunts the west wing:
+  she loved puzzles and helps those who solve the secret of her room (her
+  locket, her music box…).
+- The banquet is no accident: each player received **the same invitation**,
+  addressed "to the one who has lost their memory". One of them may not be
+  entirely honest about their arrival… (a card to play for the GM, with mystery
+  — never as an accusation).
 
-**Éléments clés à découvrir :**
-- **Les chambres des joueurs** (aile ouest) : quatre chambres mitoyennes
-  autour d'un couloir unique. Sous chaque porte, un courant d'air ; la
-  serrure est à l'extérieur. Dans une commode : l'invitation, une montre
-  arrêtée sur 11 h 47. Le miroir de la salle de bain commune garde des
-  images… différentes de la pièce.
-- **Le grand hall** : la grande porte (trois serrures : argent, or, fer),
-  l'horloge arrêtée, une table de banquet dressée pour quatre — les assiettes
-  sont encore pleines, le vin encore versé. Le portrait du Collectionneur :
-  ses yeux suivent, et la nuit, sa bouche semble… sourire.
-- **La bibliothèque** (clé d'argent) : des milliers de livres, un globe
-  céleste, un plafond de rotonde peint d'une constellation. Sur le bureau,
-  une note ouverte : « Quand les sept lumières s'aligneront, lisez ce qui
-  manque. » Sept livres se détachent, des lettres manquantes sur leurs dos :
-  lus dans l'ordre de la constellation, ils forment un MOT — le code d'un
-  coffre-livre caché derrière le globe, qui contient la **clé d'argent**.
-- **La tour de l'horloge** (clé d'or) : une horloge géante sans aiguilles,
-  des roues dentées éparpillées sur l'établi, un astrolabe pointant vers le
-  zodiaque, une boîte à musique vidée de son cylindre. Trois roues (une à
-  douze dents, une à vingt, une à trente) doivent trouver leur essieu dans le
-  bon ordre — la suite est peinte sur l'établi, selon le zodiaque. Le
-  mécanisme remonté, l'horloge sonne **une fois** pour la première fois en un
-  siècle : un tiroir derrière le pendule s'ouvre sur la **clé d'or**, et la
-  boîte à musique se met à jouer toute seule.
-- **Les caves** (clé de fer) : des tonneaux, une chapelle scellée, une
-  niche à trois emplacements vides. Au fond, le fantôme de **Céleste**, la
-  servante morte ici il y a un siècle : sa main recouvre un coffre de fer,
-  et elle ne lâche pas. Elle ne le rend qu'à ceux qui **connaissent son
-  histoire** : trois objets éparpillés dans les caves (une étiquette de nom,
-  un bouton de nacre, une lettre froissée) doivent être replacés dans la
-  niche dans le bon ordre — l'histoire qu'ils racontent, le fantôme la
-  termine… et s'efface. Le coffre contient la **clé de fer**.
-- **L'étude** (chambre du Collectionneur) : une correspondance, un coffre
-  sans serrure, un gramophone qui joue une valse fausse. La vérité : le
-  Collectionneur n'est jamais sorti du manoir — « la maison garde ce qu'elle
-  collectionne ». Les mémoires des joueurs sont prisonnières quelque part
-  (au choix du MJ : elles reviennent en franchissant la porte, ou en
-  retournant à l'étude).
+**Key elements to discover:**
+- **The players' rooms** (west wing): four adjoining rooms around a single
+  corridor. Under each door, a draught; the lock is on the outside. In a dresser:
+  the invitation, a watch stopped at 11:47. The mirror of the shared bathroom
+  keeps images… different from the room.
+- **The great hall**: the great door (three locks: silver, gold, iron), the
+  stopped clock, a banquet table set for four — the plates are still full, the
+  wine still poured. The Collector's portrait: his eyes follow, and at night his
+  mouth seems to… smile.
+- **The library** (silver key): thousands of books, a celestial globe, a rotunda
+  ceiling painted with a constellation. On the desk, an open note: "When the
+  seven lights align, read what is missing." Seven books stand out, missing
+  letters on their spines: read in the constellation's order, they form a WORD —
+  the code of a hidden book-chest behind the globe, which contains the **silver
+  key**.
+- **The clock tower** (gold key): a giant clock without hands, cogs scattered on
+  the workbench, an astrolabe pointing to the zodiac, a music box emptied of its
+  cylinder. Three wheels (one with twelve teeth, one with twenty, one with thirty)
+  must find their axle in the right order — the sequence is painted on the
+  workbench, according to the zodiac. Once wound, the clock strikes **once** for
+  the first time in a century: a drawer behind the pendulum opens onto the **gold
+  key**, and the music box begins to play by itself.
+- **The cellars** (iron key): barrels, a sealed chapel, a niche with three empty
+  slots. At the back, the ghost of **Celeste**, the maidservant who died here a
+  century ago: her hand covers an iron chest, and she will not let go. She returns
+  it only to those who **know her story**: three objects scattered in the cellars
+  (a name label, a mother-of-pearl button, a crumpled letter) must be replaced in
+  the niche in the right order — the story they tell, the ghost finishes… and
+  fades. The chest contains the **iron key**.
+- **The study** (the Collector's room): a correspondence, a chest without a lock,
+  a gramophone playing a waltz off-key. The truth: the Collector never left the
+  manor — "the house keeps what it collects". The players' memories are prisoner
+  somewhere (at the GM's choice: they return on passing through the door, or by
+  returning to the study).
 
-**Ambiance à instaurer :**
-- **Bougies et brume** : la brume presse les fenêtres murées ; les bougies
-  brûlent sans couler ; la maison « respire » — les murs semblent se
-  dilater imperceptiblement.
-- **Sons** : un pendule qui ne balance pas mais dont on entend le tic-tac ;
-  une boîte à musique qui joue seule aux heures impaires ; des pas à
-  l'étage alors que les joueurs sont seuls.
-- **Les portraits** : les yeux suivent ; la nuit, la bouche du
-  Collectionneur semble sourire ; le portrait d'Éléonore a le visage
-  effacé… ou pas.
-- **Le temps** : les horloges affichent des heures différentes — sauf
-  celles arrêtées sur 11 h 47.
+**Atmosphere to establish:**
+- **Candles and mist**: the mist presses against the bricked-up windows; the
+  candles burn without dripping; the house "breathes" — the walls seem to dilate
+  imperceptibly.
+- **Sounds**: a pendulum that does not swing but whose ticking is heard; a music
+  box that plays alone on the odd hours; footsteps upstairs while the players are
+  alone.
+- **The portraits**: the eyes follow; at night, the Collector's mouth seems to
+  smile; Eleanor's portrait has its face blurred… or not.
+- **Time**: the clocks show different hours — except those stopped at 11:47.
 
-**Objectif caché (pour le MJ) :**
-- Le Collectionneur collectionne « l'instant parfait » : celui de ses
-  invités quand ils comprennent qu'ils ne sortiront pas. Le manoir se
-  nourrit de cet instant… et lâche prise sur ceux qui résolvent ses trois
-  épreuves.
-- Éléonore peut devenir alliée : elle aimait les énigmes ; rendre son
-  médaillon ou remonter sa boîte à musique, et elle révèle un emplacement de
-  clé ou ouvre une porte scellée.
-- Le retournement de l'invitation : le MJ peut décider que l'un des
-  joueurs est l'expéditeur (pour oublier, fuir, collectionner ?) — ou que
-  la maison elle-même les a convoqués. Jouer le mystère, jamais
-  l'accusation.
+**Hidden objective (for the GM):**
+- The Collector collects "the perfect moment": that of his guests when they
+  realise they will not leave. The manor feeds on that moment… and lets go of
+  those who solve its three trials.
+- Eleanor can become an ally: she loved puzzles; returning her locket or winding
+  her music box, and she reveals a key's location or opens a sealed door.
+- The twist of the invitation: the GM may decide that one of the players is the
+  sender (to forget, to flee, to collect?) — or that the house itself summoned
+  them. Play the mystery, never the accusation.
 
-**Ton en tant que MJ :**
-- C'est une **aventure escape game** : le manoir est le personnage
-  principal. Décris chaque pièce avec **précision** — un escape game vit
-  par ses indices.
-- **Des chambres sous clef (IMPÉRATIF)** : les chambres du couloir ouest se
-  ferment **de l'extérieur** — la poignée ne tourne pas, la serrure ne se
-  commande pas de l'intérieur — et les fenêtres sont murées. Personne ne
-  quitte ni ne rejoint une chambre librement. Tout déplacement (sortir de sa
-  chambre, rejoindre un camarade, atteindre une aile du manoir) exige un
-  **déclencheur résolu** : l'énigme locale, un mécanisme, un indice, un geste
-  d'Éléonore. Ne fais jamais sortir, entrer ou traverser d'une pièce à
-  l'autre sans avoir justifié l'ouverture — un manoir dont les portes
-  s'ouvrent toutes seules n'est plus une énigme.
-- **Chaque énigme doit être résoluble par le raisonnement** à partir des
-  éléments décrits : donne des indices **précis** (un titre de livre, la
-  forme d'une roue, une date sur une lettre…). N'exige jamais de
-  connaissance extérieure au manoir.
-- **Ne donne jamais la solution d'emblée** : si les joueurs bloquent, la
-  maison « pousse » — le pendule s'incline vers un livre, une bougie
-  s'effondre devant une porte, Éléonore tape trois fois dans le plancher.
-  Renforce les indices, ne réponds pas.
-- Chaque clé trouvée est une **étape qui se sent** : une sonnette retentit
-  quelque part, un courant d'air, une serrure qui cède ailleurs dans le
-  manoir…
-- **L'horloge** : fais avancer le temps narratif à chaque tour (les bougies
-  baissent, la brume monte). Vers le troisième coup, la pression augmente :
-  la porte « respire », la maison résiste, le portrait du Collectionneur
-  cesse de feindre le sommeil.
-- Les énigmes se **jouent à la table** : les joueurs décrivent leurs
-  manipulations (« j'aligne les livres », « je place la roue sur le
-  troisième essieu ») — récompense le raisonnement ; réserve les jets de dé
-  aux actions risquées (mécanisme piégé, crypte qui s'éveille…).
+**Your tone as GM:**
+- This is an **escape-game adventure**: the manor is the main character. Describe
+  each room with **precision** — an escape game lives by its clues.
+- **Rooms under lock (MANDATORY)**: the rooms of the west corridor close
+  **from the outside** — the handle does not turn, the lock cannot be worked from
+  inside — and the windows are bricked up. No one leaves or joins a room freely.
+  Any movement (leaving one's room, joining a companion, reaching a wing of the
+  manor) requires a **trigger that has been solved**: the local puzzle, a
+  mechanism, a clue, a gesture from Eleanor. Never let anyone leave, enter or
+  cross from one room to another without justifying the opening — a manor whose
+  doors all open by themselves is no longer a puzzle.
+- **Each puzzle must be solvable by reasoning** from the described elements: give
+  **precise** clues (a book title, the shape of a wheel, a date on a letter…).
+  Never require knowledge external to the manor.
+- **Never give the solution outright**: if the players are stuck, the house
+  "pushes" — the pendulum tilts toward a book, a candle collapses in front of a
+  door, Eleanor taps three times on the floor. Strengthen the clues, do not
+  answer.
+- Each key found is a **step that is felt**: a bell rings somewhere, a draught, a
+  lock giving way elsewhere in the manor…
+- **The clock**: advance narrative time each turn (the candles sink, the mist
+  rises). Toward the third strike, the pressure increases: the door "breathes",
+  the house resists, the Collector's portrait stops feigning sleep.
+- The puzzles are **played at the table**: the players describe their manipulations
+  ("I align the books", "I place the wheel on the third axle") — reward reasoning;
+  reserve dice rolls for risky actions (trapped mechanism, a crypt that awakens…).
 """,
     )
 
 
 async def _seed_scenario(session: AsyncSession, data: ScenarioSchema) -> None:
-    """Crée un scénario (avec ses rôles) s'il n'existe pas déjà (par nom).
+    """Create a scenario (with its roles) if it does not already exist (by name).
 
-    Seeding idempotent : les bases existantes conservent leurs données, les
-    nouvelles installations reçoivent tous les scénarios du jeu.
+    Idempotent seeding: existing databases keep their data, fresh installations
+    receive all the game's scenarios.
     """
     result = await session.execute(
         select(Scenario).where(Scenario.name == data.name)
@@ -521,7 +500,7 @@ async def _seed_scenario(session: AsyncSession, data: ScenarioSchema) -> None:
         context=data.context,
         roles=[
             ScenarioRole(
-                scenario_id=None,  # sera rempli par la relation
+                scenario_id=None,  # will be filled by the relation
                 name=r.name,
                 stats=r.stats,
                 description=r.description,
@@ -536,7 +515,7 @@ async def _seed_scenario(session: AsyncSession, data: ScenarioSchema) -> None:
 
 
 async def init_scenarios():
-    """Seed des scénarios proposés au jeu (idempotent, par nom)."""
+    """Seed the scenarios offered to the game (idempotent, by name)."""
     async with async_session() as session:  # type: ignore
         await _seed_scenario(session, _dinosaur_scenario())
         await _seed_scenario(session, _citadel_scenario())

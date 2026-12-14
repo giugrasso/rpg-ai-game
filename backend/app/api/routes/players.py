@@ -37,7 +37,7 @@ async def create_player(
     if game.actual_turn > 0 or game.current_player_id is not None:
         raise HTTPException(
             status_code=409,
-            detail="La partie a déjà commencé : plus de personnage à ajouter.",
+            detail="This game has already started: no more characters can be added.",
         )
     scenario = game.scenario
     if scenario is not None:
@@ -45,9 +45,8 @@ async def create_player(
             raise HTTPException(
                 status_code=409,
                 detail=(
-                    "Le scénario « "
-                    f"{scenario.name} » accepte au plus "
-                    f"{scenario.max_players} personnages."
+                    f"The scenario \"{scenario.name}\" accepts at most "
+                    f"{scenario.max_players} characters."
                 ),
             )
         taken = {p.role.strip().lower() for p in game.players}
@@ -55,8 +54,8 @@ async def create_player(
             raise HTTPException(
                 status_code=409,
                 detail=(
-                    "Ce profil est déjà attribué dans cette partie — "
-                    "un personnage et un profil par joueur."
+                    "This profile is already assigned in this game — "
+                    "one character and one profile per player."
                 ),
             )
 

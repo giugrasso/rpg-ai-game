@@ -1,13 +1,12 @@
-"""Système d'objets : équipement de départ et inventaire.
+"""Item system: starting equipment and inventory.
 
-Chaque profil de personnage (rôle du scénario) possède son propre pool
-d'objets : à la création, le joueur reçoit `STARTING_ITEMS_COUNT` objets
-tirés au hasard dans le pool de son rôle (pool générique si le rôle est
-inconnu). En cours de partie, le maître de jeu peut faire trouver ou
-perdre des objets (champs `items_found` / `items_lost` de la réponse IA,
-voir app/api/routes/games.py). L'inventaire est limité (`MAX_ITEMS`) :
-le contexte du scénario (« un inventaire limité force à faire des choix »)
-impose de ne pas tout ramasser.
+Each character profile (scenario role) has its own item pool: on creation
+the player receives `STARTING_ITEMS_COUNT` items drawn at random from the
+role's pool (generic pool if the role is unknown). During the game, the
+game master may have items found or lost (the `items_found` / `items_lost`
+fields of the AI response, see app/api/routes/games.py). The inventory is
+limited (`MAX_ITEMS`): the scenario context ("a limited inventory forces
+choices") means not everything can be picked up.
 """
 
 import random
@@ -15,92 +14,92 @@ import random
 STARTING_ITEMS_COUNT = 3
 MAX_ITEMS = 8
 
-# (nom, description) — un pool par rôle de scénario, plus un pool générique.
+# (name, description) — one pool per scenario role, plus a generic pool.
 ROLE_ITEMS: dict[str, list[tuple[str, str]]] = {
-    "Chasseur": [
-        ("Fusil de chasse", "Fiable à distance, mais les munitions se comptent."),
-        ("Couteau de chasse", "Lame solide, indispensable pour dépecer et tailler."),
-        ("Lasso", "Corde courte pour immobiliser, lier ou désarmer."),
-        ("Piège à ressort", "Simple mais efficace pour surprendre une proie."),
-        ("Corne de chasse", "Attirer l'attention... ou faire fuir. À double tranchant."),
-        ("Tenue de camouflage", "Voiles et peinture pour se fondre dans la végétation."),
+    "Hunter": [
+        ("Hunting rifle", "Reliable at range, but the ammunition is counted."),
+        ("Hunting knife", "A solid blade, indispensable for field dressing and carving."),
+        ("Lasso", "A short rope to immobilise, bind or disarm."),
+        ("Spring trap", "Simple but effective for surprising prey."),
+        ("Hunting horn", "To draw attention... or to scare it off. Double-edged."),
+        ("Camouflage gear", "Netting and paint to blend into the vegetation."),
     ],
-    "Scientifique": [
-        ("Tablette de données", "Écran de fortune, encore quelques heures de batterie."),
-        ("Kit d'analyse", "Réactifs et pipettes pour identifier une substance."),
-        ("Blouse de laboratoire", "Protège des projections, pas des griffes."),
-        ("Lampe ultraviolette", "Révèle les traces et les fluides invisibles."),
-        ("Carnet de notes", "Annotations griffonnées, parfois utiles."),
-        ("Stylo-torch", "Lampe de poche tenue dans la paume."),
+    "Scientist": [
+        ("Data tablet", "A cobbled-together screen, a few hours of battery left."),
+        ("Analysis kit", "Reagents and pipettes to identify a substance."),
+        ("Lab coat", "Protects from splashes, not from claws."),
+        ("Ultraviolet lamp", "Reveals traces and invisible fluids."),
+        ("Notebook", "Scribbled annotations, sometimes useful."),
+        ("Pen torch", "A flashlight held in the palm."),
     ],
-    "Médecin": [
-        ("Trousse de secours", "Compresses, antiseptique et bandes : le minimum vital."),
-        ("Bistouri", "Précis, pour les soins comme pour le reste."),
-        ("Fiole d'antidote", "Large spectre, dose unique."),
-        ("Stéthoscope", "Entendre le cœur d'une proie avant de la dépecer."),
-        ("Carnet de posologie", "Dosages notés de sa propre main."),
-        ("Aiguilles sterilisables", "Indispensables aux piqûres de terrain."),
+    "Medic": [
+        ("First aid kit", "Gauze, antiseptic and bandages: the bare minimum."),
+        ("Scalpel", "Precise, for healing as much as for everything else."),
+        ("Antidote vial", "Broad spectrum, single dose."),
+        ("Stethoscope", "To hear a prey's heart before field dressing it."),
+        ("Dosage notebook", "Doses noted in one's own hand."),
+        ("Sterilisable needles", "Indispensable for field stitches."),
     ],
-    "Explorateur": [
-        ("Machette", "Ouvrir la jungle, tailler des marches, se défendre."),
-        ("Boussole", "La boussole ne ment pas, contrairement aux cartes."),
-        ("Corde de lin", "Vingt mètres de tractions et de sécurité."),
-        ("Lampe frontale", "Les mains libres, même dans le noir."),
-        ("Carte partielle", "Relevés à main levée, bourrés de zones entières."),
-        ("Briquet", "Le feu : chaleur, eau bouillie, moral."),
+    "Explorer": [
+        ("Machete", "To cut through the jungle, hack steps, defend oneself."),
+        ("Compass", "The compass does not lie, unlike the maps."),
+        ("Linen rope", "Twenty metres of grip and safety."),
+        ("Headlamp", "Hands free, even in the dark."),
+        ("Partial map", "Hand-drawn surveys, full of blank regions."),
+        ("Lighter", "Fire: warmth, boiled water, morale."),
     ],
     "Bibliophile": [
-        ("Loupe", "Grossit les petits caractères, les filigranes et les traces effacées."),
-        ("Carnet de notes", "Recopier les indices avant qu'ils ne s'évadent de la mémoire."),
-        ("Gants de coton", "Manier les pages fragiles sans y laisser marque."),
-        ("Plume et encre", "Copier un texte avant qu'il ne s'efface — s'il le faut."),
-        ("Marque-page de satin", "Marquer plusieurs volumes à la fois sans les abîmer."),
-        ("Catalogue ancien", "L'inventaire des ouvrages de la bibliothèque — il en manque quelques-uns."),
+        ("Magnifying glass", "For tiny type, watermarks and faded traces."),
+        ("Notebook", "To copy clues down before they slip from memory."),
+        ("Cotton gloves", "To handle fragile pages without leaving a mark."),
+        ("Quill and ink", "To copy a text before it fades — if need be."),
+        ("Satin bookmark", "To mark several volumes at once without harming them."),
+        ("Old catalogue", "The inventory of the library's books — a few are missing."),
     ],
-    "Horloger": [
-        ("Tournevis d'horloger", "Les pointes les plus fines, pour les vis les plus discrètes."),
-        ("Loupe d'atelier", "Une lentille montée sur tube, pour compter les dents d'une roue."),
-        ("Pinces de précision", "Trois tailles pour saisir ressorts, goupilles et pivots cassés."),
-        ("Huile fine", "Une goutte sur un essieu qui grogne, et le mécanisme avoue."),
-        ("Petites roues dentées", "Des roues de rechange, pour un mécanisme cabossé."),
-        ("Coffret à goupilles", "Des goupilles de tous diamètres, pour refaire prise ailleurs."),
+    "Clockmaker": [
+        ("Clockmaker's screwdriver", "The finest tips, for the most discreet screws."),
+        ("Workshop loupe", "A lens mounted on a tube, to count a gear's teeth."),
+        ("Precision pliers", "Three sizes to grip springs, pins and broken pivots."),
+        ("Fine oil", "One drop on a creaking axle, and the mechanism confesses."),
+        ("Spare cogs", "Replacement gears, for a battered mechanism."),
+        ("Pin case", "Pins of every diameter, to regain grip elsewhere."),
     ],
     "Medium": [
-        ("Pendule", "Une pierre suspendue à un fil de soie : pour les portes et les doutes."),
-        ("Encens et sautoir", "Une odeur qui mincit le voile entre les vivants et les autres."),
-        ("Bougie blanche", "Cire pure, mèche tressée : un cercle de lumière où les esprits se rangent."),
-        ("Jeu de tarot", "Un jeu usé, que la main connaît mieux que les mots."),
-        ("Planchette", "Un bois lisse sur trois pieds : les morts aiment écrire droit."),
-        ("Ruban de deuil", "Un lien noir que la maison reconnaît — et qui l'ouvre parfois."),
+        ("Pendulum", "A stone on a silk thread: for doors and for doubts."),
+        ("Incense and censer", "A scent that thins the veil between the living and the others."),
+        ("White candle", "Pure wax, braided wick: a circle of light where spirits line up."),
+        ("Tarot deck", "A worn deck the hand knows better than the words."),
+        ("Ouija board", "Smooth wood on three legs: the dead like to write straight."),
+        ("Mourning ribbon", "A black link the house recognises — and that sometimes opens it."),
     ],
-    "Serrurière": [
-        ("Crochets de serrurier", "Deux lames fines pour les serrures qui n'aiment pas la force."),
-        ("Ciseau et maillet", "Forcer avec précision, quand la clé reste sourde."),
-        ("Limes plates", "Rendre friable un panneton trop têtu."),
-        ("Poudre de graphite", "La mine du crayon : une serrure qui grippe finit par avouer."),
-        ("Pince universelle", "Embrasser, tourner, tenir : là où la clé refuse, la pince insiste."),
-        ("Gants de cuir", "Protéger les mains des arêtes, des pièces et des pièges à ressort."),
+    "Locksmith": [
+        ("Lock picks", "Two thin blades for locks that dislike force."),
+        ("Chisel and mallet", "To force with precision, when the key stays deaf."),
+        ("Flat files", "To make a stubborn key brittle."),
+        ("Graphite powder", "Pencil lead: a jamming lock eventually gives in."),
+        ("Locksmith's vise-grip pliers", "To grip, turn and hold: where the key refuses, the pliers insist."),
+        ("Leather gloves", "To protect hands from burrs, parts and spring traps."),
     ],
 }
 
 GENERIC_ITEMS: list[tuple[str, str]] = [
-    ("Couteau", "Couteau de poche, toujours utile."),
-    ("Lampe torche", "Éclairage de fortune, batterie limitée."),
-    ("Gourde", "Eau à disposition, mais il faudra la remplir."),
-    ("Corde", "Quinze mètres de corde solide."),
-    ("Allumettes", "Imperméables, pour allumer un feu."),
-    ("Couverture de survie", "Reflecteur mince : chaud quand on est seul."),
-    ("Rations", "Biscuits salés et chocolat : ça cale, ça ne nourrit pas."),
-    ("Émetteur-récepteur", "Petite radio de bord, portée réduite."),
+    ("Knife", "A pocket knife, always useful."),
+    ("Flashlight", "Makehift lighting, limited battery."),
+    ("Canteen", "Water on hand, but it will need refilling."),
+    ("Rope", "Fifteen metres of sturdy rope."),
+    ("Matches", "Waterproof, for starting a fire."),
+    ("Survival blanket", "A thin reflector: warm when you are alone."),
+    ("Rations", "Salty biscuits and chocolate: it fills you, it does not feed you."),
+    ("Transceiver", "A small handheld radio, short range."),
 ]
 
 
 def roll_starting_items(role: str) -> list[dict]:
-    """Tire l'équipement de départ d'un personnage selon son profil.
+    """Draw a character's starting equipment according to their profile.
 
-    Renvoie `STARTING_ITEMS_COUNT` objets distincts pris au hasard dans le
-    pool du rôle (ou le pool générique si le rôle est inconnu), au format
-    attendu par la colonne `Player.items`.
+    Returns `STARTING_ITEMS_COUNT` distinct items drawn at random from the
+    role's pool (or the generic pool if the role is unknown), in the format
+    expected by the `Player.items` column.
     """
     pool = ROLE_ITEMS.get(role, GENERIC_ITEMS)
     count = min(STARTING_ITEMS_COUNT, len(pool))

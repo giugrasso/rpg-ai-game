@@ -118,7 +118,7 @@ def main():
                 "intelligence": 5,
                 "dexterity": 10,
                 "charisma": 8,
-                "chance": 7,
+                "luck": 7,
             },
         },
         {
@@ -132,7 +132,7 @@ def main():
                 "intelligence": 15,
                 "dexterity": 10,
                 "charisma": 8,
-                "chance": 7,
+                "luck": 7,
             },
         },
     ]

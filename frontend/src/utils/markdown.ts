@@ -24,3 +24,25 @@ const md = new MarkdownIt({
 export function renderInlineMarkdown(text: string): string {
   return md.renderInline(text)
 }
+
+/**
+ * Version « à énoncer » d'un texte markdown, pour la synthèse vocale : le
+ * texte est rendu par markdown-it (le même moteur que l'affichage), puis les
+ * tags sont retirés et les entités décodées — le moteur vocal n'énonce plus
+ * la syntaxe (`**gras**`, `## titre`, `- liste`, URL des liens…).
+ *
+ * Le rendu complet (`render`, pas `renderInline`) est utilisé : la syntaxe
+ * de bloc éventuelle (titres, listes, bloc de code) est aussi nettoyée.
+ */
+export function renderPlainText(text: string): string {
+  const withoutTags = md.render(text).replace(/<[^>]*>/g, '')
+  const decoded = withoutTags
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    // &amp; en dernier : sinon `&amp;lt;` serait décodé en deux passes.
+    .replace(/&amp;/g, '&')
+  return decoded.replace(/\s+/g, ' ').trim()
+}

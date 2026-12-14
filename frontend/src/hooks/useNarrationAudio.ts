@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { localeFor } from '../i18n/languages'
+import { renderPlainText } from '../utils/markdown'
 
 export type NarrationState = 'idle' | 'playing' | 'paused'
 /** Ce que la synthèse vocale énonce actuellement : la narration principale
@@ -235,8 +236,17 @@ export function useNarrationAudio(text: string | undefined, language = 'en') {
           return
         }
         setSegmentIndex(i + 1)
-        const segment = segments[i]
-        const utterance = new SpeechSynthesisUtterance(segment)
+        // Markdown retiré : le moteur n'énonce que les mots, pas la syntaxe
+        // (**gras**, liens, titres…). La découpe restant identique à celle
+        // de l'affichage, les paragraphes surlignés restent alignés.
+        const speakable = renderPlainText(segments[i])
+        if (!speakable) {
+          // Segment sans mot énonçable (ex. séparateur `---`) : on passe.
+          indexRef.current += 1
+          speakNext()
+          return
+        }
+        const utterance = new SpeechSynthesisUtterance(speakable)
         const voice = voiceRef.current
         utterance.lang = voice?.lang ?? localeFor(language)
         if (voice) utterance.voice = voice
@@ -244,7 +254,7 @@ export function useNarrationAudio(text: string | undefined, language = 'en') {
         // Garde-fou : seul un énoncé long (~15 s+) a besoin de rester vivant.
         utterance.onstart = () => {
           if (epoch !== epochRef.current) return
-          if (segment.length <= LONG_UTTERANCE_CHARS) return
+          if (speakable.length <= LONG_UTTERANCE_CHARS) return
           clearKeepalive()
           keepaliveRef.current = window.setInterval(() => {
             if (epoch !== epochRef.current) return
@@ -346,6 +356,10 @@ export function useNarrationAudio(text: string | undefined, language = 'en') {
   const speakOption = useCallback(
     (optionText: string) => {
       if (!supported || !optionText) return
+      // Markdown retiré : seule la description est énoncée, pas sa syntaxe.
+      // Sans mot énonçable, la narration principale n'est pas interrompue.
+      const speakable = renderPlainText(optionText)
+      if (!speakable) return
       const epoch = ++epochRef.current
       const synth = window.speechSynthesis
       synth.cancel()
@@ -354,7 +368,7 @@ export function useNarrationAudio(text: string | undefined, language = 'en') {
       applyTarget('option')
       applyState('playing')
 
-      const utterance = new SpeechSynthesisUtterance(optionText)
+      const utterance = new SpeechSynthesisUtterance(speakable)
       const voice = voiceRef.current
       utterance.lang = voice?.lang ?? localeFor(language)
       if (voice) utterance.voice = voice

@@ -115,6 +115,24 @@ h2 {
   color: var(--gold-bright) !important;
 }
 
+/* === Sélecteur de langue (API Translator) === */
+
+.language-selector {
+  flex-shrink: 0;
+}
+
+.language-select {
+  max-width: 150px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.language-downloading {
+  color: var(--gold-bright);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
 /* === Cartes === */
 
 .card {

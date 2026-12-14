@@ -1,3 +1,5 @@
+import { Tr } from '../i18n/Tr'
+
 /**
  * Animation « scriptorium » affichée pendant que le maître de jeu (IA)
  * rédige la narration : une plume qui trace le récit au-dessus de lignes
@@ -7,7 +9,7 @@
  * (plume et lignes alors statiques).
  */
 export function GMWriting({
-  label = 'Le maître de jeu écrit le récit',
+  label = 'The game master is writing the story',
 }: {
   label?: string
 }) {
@@ -23,7 +25,7 @@ export function GMWriting({
         </div>
       </div>
       <p className="gm-caption">
-        {label}
+        <Tr text={label} />
         <span className="gm-dot">.</span>
         <span className="gm-dot">.</span>
         <span className="gm-dot">.</span>

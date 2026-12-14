@@ -29,13 +29,16 @@ export class ErrorBoundary extends Component<
 
   render(): ReactNode {
     if (this.state.error) {
+      // Filet de sécurité DERNIÈRE recours : ce composant enveloppe le
+      // TranslationProvider (main.tsx), il ne peut donc pas utiliser les hooks
+      // de traduction — les libellés restent en langue source (anglais).
       return (
         <Container className="mt-5">
           <Alert variant="danger">
-            <Alert.Heading>Oups, une erreur est survenue</Alert.Heading>
+            <Alert.Heading>Oops, something went wrong</Alert.Heading>
             <p className="mb-3">{this.state.error.message}</p>
             <Button variant="outline-light" onClick={() => window.location.reload()}>
-              Recharger la page
+              Reload the page
             </Button>
           </Alert>
         </Container>

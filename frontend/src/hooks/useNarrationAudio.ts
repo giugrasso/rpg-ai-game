@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { localeFor } from '../i18n/languages'
 
 export type NarrationState = 'idle' | 'playing' | 'paused'
 /** Ce que la synthèse vocale énonce actuellement : la narration principale
@@ -50,14 +51,17 @@ export function splitIntoSegments(text: string, maxLen = MAX_PARAGRAPH_CHARS): s
 const VOICE_STORAGE_KEY = 'rpg-narration-voice'
 
 /**
- * Score d'une voix pour un choix automatique « immersif » : une voix
- * française avant tout, puis les voix neuronales (« Natural » / « Online » /
- * « Neural »), nettement moins robotiques que les voix de bureau classiques.
+ * Score d'une voix pour un choix automatique « immersif » : une voix dans la
+ * langue lue avant tout (la langue cible de l'interface), puis les voix
+ * neuronales (« Natural » / « Online » / « Neural »), nettement moins
+ * robotiques que les voix de bureau classiques.
  */
-function scoreVoice(voice: SpeechSynthesisVoice): number {
+function scoreVoice(voice: SpeechSynthesisVoice, language: string): number {
   const name = voice.name.toLowerCase()
   let score = 0
-  if (voice.lang.toLowerCase().startsWith('fr')) score += 100
+  const voiceLang = voice.lang.toLowerCase()
+  const wanted = language.toLowerCase().split('-')[0]
+  if (wanted && voiceLang.startsWith(wanted)) score += 100
   if (
     name.includes('natural') ||
     name.includes('online') ||
@@ -68,9 +72,12 @@ function scoreVoice(voice: SpeechSynthesisVoice): number {
   return score
 }
 
-/** Trie les voix : meilleures (françaises + neuronales) en premier. */
-function sortVoices(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
-  return [...voices].sort((a, b) => scoreVoice(b) - scoreVoice(a))
+/** Trie les voix : meilleures (langue lue + neuronales) en premier. */
+function sortVoices(
+  voices: SpeechSynthesisVoice[],
+  language: string
+): SpeechSynthesisVoice[] {
+  return [...voices].sort((a, b) => scoreVoice(b, language) - scoreVoice(a, language))
 }
 
 /**
@@ -92,18 +99,28 @@ function sortVoices(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
  * énoncés longs, contre la coupure à ~15 s de certains moteurs ; il ne
  * s'active que pour les segments longs et respecte une pause utilisateur.
  *
- * Le choix de la voix est automatique (française + neuronale de préférence)
+ * Le choix de la voix est automatique (langue lue + neuronale de préférence)
  * mais surchargeable via `selectVoice` ; la sélection est mémorisée
  * (localStorage) et s'applique immédiatement si une lecture est en cours.
+ *
+ * `language` est la langue dans laquelle le texte est lu (code de l'API
+ * Translator, `en` = langue source) : elle oriente la voix automatique et la
+ * locale par défaut de la synthèse.
  */
-export function useNarrationAudio(text: string | undefined) {
+export function useNarrationAudio(text: string | undefined, language = 'en') {
   const supported = 'speechSynthesis' in window
 
   const [state, setState] = useState<NarrationState>('idle')
   const [target, setTarget] = useState<NarrationTarget>('main')
   const [segmentIndex, setSegmentIndex] = useState(0)
   const [segmentCount, setSegmentCount] = useState(0)
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
+  // Voix brutes du système ; le tri (voix dans la langue lue d'abord) est
+  // recalculé quand la langue change.
+  const [rawVoices, setRawVoices] = useState<SpeechSynthesisVoice[]>([])
+  const voices = useMemo(
+    () => sortVoices(rawVoices, language),
+    [rawVoices, language]
+  )
   const [voiceURI, setVoiceURI] = useState<string | null>(() => {
     try {
       return localStorage.getItem(VOICE_STORAGE_KEY)
@@ -145,7 +162,7 @@ export function useNarrationAudio(text: string | undefined) {
     const synth = window.speechSynthesis
     const load = () => {
       const list = synth.getVoices()
-      if (list.length > 0) setVoices(sortVoices(list))
+      if (list.length > 0) setRawVoices(list)
     }
     load()
     synth.addEventListener('voiceschanged', load)
@@ -221,7 +238,7 @@ export function useNarrationAudio(text: string | undefined) {
         const segment = segments[i]
         const utterance = new SpeechSynthesisUtterance(segment)
         const voice = voiceRef.current
-        utterance.lang = voice?.lang ?? 'fr-FR'
+        utterance.lang = voice?.lang ?? localeFor(language)
         if (voice) utterance.voice = voice
 
         // Garde-fou : seul un énoncé long (~15 s+) a besoin de rester vivant.
@@ -267,7 +284,7 @@ export function useNarrationAudio(text: string | undefined) {
         if (!stoppedRef.current) speakNext()
       }, 60)
     },
-    [supported, clearKeepalive, applyState, applyTarget]
+    [supported, clearKeepalive, applyState, applyTarget, language]
   )
 
   const play = useCallback(() => {
@@ -339,7 +356,7 @@ export function useNarrationAudio(text: string | undefined) {
 
       const utterance = new SpeechSynthesisUtterance(optionText)
       const voice = voiceRef.current
-      utterance.lang = voice?.lang ?? 'fr-FR'
+      utterance.lang = voice?.lang ?? localeFor(language)
       if (voice) utterance.voice = voice
       utterance.onend = () => {
         if (epoch !== epochRef.current) return
@@ -359,7 +376,7 @@ export function useNarrationAudio(text: string | undefined) {
         synth.speak(utterance)
       }, 0)
     },
-    [supported, clearKeepalive, applyState, applyTarget]
+    [supported, clearKeepalive, applyState, applyTarget, language]
   )
 
   /**

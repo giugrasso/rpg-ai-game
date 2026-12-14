@@ -1,4 +1,6 @@
 import { Button, Form } from 'react-bootstrap'
+import { useTranslated } from '../i18n/useTranslation'
+import { Tr } from '../i18n/Tr'
 import { useNarration } from '../state/useNarration'
 
 /**
@@ -27,6 +29,16 @@ export function NarrationPlayer() {
     stop,
   } = useNarration()
 
+  const listenLabel = useTranslated('Listen to the narration')
+  const pauseLabel = useTranslated('Pause the narration')
+  const stopLabel = useTranslated('Stop the narration')
+  const resumeLabel = useTranslated('Resume the narration')
+  const replayLabel = useTranslated('Listen to the narration again from the beginning')
+  const voiceLabel = useTranslated('Narration voice')
+  const autoReadTitle = useTranslated(
+    'Hovering the narration or the options: playback starts or resumes. Leaving the area: it pauses.'
+  )
+
   if (!supported || !text) return null
 
   // Le choix mémorisé peut ne plus exister (voix absente après un
@@ -38,8 +50,8 @@ export function NarrationPlayer() {
   return (
     <div className="d-flex align-items-center flex-wrap gap-2 mb-3 narration-player">
       {state === 'idle' && (
-        <Button size="sm" onClick={play} aria-label="Écouter la narration">
-          🔊 Écouter
+        <Button size="sm" onClick={play} aria-label={listenLabel}>
+          🔊 <Tr text="Listen" />
         </Button>
       )}
 
@@ -49,17 +61,17 @@ export function NarrationPlayer() {
             size="sm"
             variant="outline-primary"
             onClick={pause}
-            aria-label="Mettre la narration en pause"
+            aria-label={pauseLabel}
           >
-            ⏸ Pause
+            ⏸ <Tr text="Pause" />
           </Button>
           <Button
             size="sm"
             variant="outline-danger"
             onClick={stop}
-            aria-label="Arrêter la narration"
+            aria-label={stopLabel}
           >
-            ■ Arrêter
+            ■ <Tr text="Stop" />
           </Button>
         </>
       )}
@@ -69,17 +81,17 @@ export function NarrationPlayer() {
           <Button
             size="sm"
             onClick={resume}
-            aria-label="Reprendre la narration"
+            aria-label={resumeLabel}
           >
-            ▶ Reprendre
+            ▶ <Tr text="Resume" />
           </Button>
           <Button
             size="sm"
             variant="outline-danger"
             onClick={stop}
-            aria-label="Arrêter la narration"
+            aria-label={stopLabel}
           >
-            ■ Arrêter
+            ■ <Tr text="Stop" />
           </Button>
         </>
       )}
@@ -90,9 +102,9 @@ export function NarrationPlayer() {
           size="sm"
           variant="outline-primary"
           onClick={play}
-          aria-label="Réécouter la narration depuis le début"
+          aria-label={replayLabel}
         >
-          ↺ Réécouter
+          ↺ <Tr text="Replay" />
         </Button>
       )}
 
@@ -101,11 +113,13 @@ export function NarrationPlayer() {
         <Form.Select
           size="sm"
           className="narration-voice-select"
-          aria-label="Voix de la narration"
+          aria-label={voiceLabel}
           value={selectedURI}
           onChange={(event) => selectVoice(event.target.value || null)}
         >
-          <option value="">Voix auto (recommandée)</option>
+          <option value="">
+            <Tr text="Auto voice (recommended)" />
+          </option>
           {voices.map((voice) => (
             <option key={voice.voiceURI} value={voice.voiceURI}>
               {voice.name}
@@ -120,10 +134,10 @@ export function NarrationPlayer() {
         type="checkbox"
         id="narration-auto-read"
         className="narration-autoread"
-        label="Lecture automatique"
+        label={<Tr text="Auto-read" />}
         checked={autoRead}
         onChange={(event) => setAutoRead(event.target.checked)}
-        title="Au survol de la narration ou des options : la lecture démarre ou se poursuit. En quittant la zone : elle se met en pause."
+        title={autoReadTitle}
       />
 
       {/* Progression de la narration principale (masquée pendant qu'une

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Modal } from 'react-bootstrap'
 import { DiceRoll } from '../types/gameTypes'
+import { Tr } from '../i18n/Tr'
 import { playFailure, playRoll, playSuccess } from '../utils/sfx'
 
 // Durée de la phase « le dé roule », puis du résultat affiché.
@@ -79,7 +80,13 @@ export function DiceRollOverlay({ dice, onFinish }: DiceRollOverlayProps) {
     >
       <Modal.Body className="text-center">
         <h5 id="dice-roll-title" className="dice-title">
-          {rolling ? 'Le dé roule…' : dice.success ? 'Réussite !' : 'Échec…'}
+          {rolling ? (
+            <Tr text="The die is rolling…" />
+          ) : dice.success ? (
+            <Tr text="Success!" />
+          ) : (
+            <Tr text="Failure…" />
+          )}
         </h5>
 
         <div className={`dice-token ${tokenClass}`}>
@@ -87,15 +94,15 @@ export function DiceRollOverlay({ dice, onFinish }: DiceRollOverlayProps) {
         </div>
 
         <p className="dice-detail mb-0">
-          Jet de <strong>{dice.roll}</strong> pour un seuil de{' '}
-          <strong>{dice.target}</strong>
+          <Tr text="Rolled" /> <strong>{dice.roll}</strong>{' '}
+          <Tr text="against a target of" /> <strong>{dice.target}</strong>
         </p>
 
         {!rolling && dice.stat && dice.modifier ? (
           <p className="dice-detail mt-2">
-            {dice.stat} <strong>{dice.stat_value}</strong> : seuil de base{' '}
-            {dice.base_target}{' '}
-            {dice.modifier > 0 ? 'relevé' : 'abaissé'} à{' '}
+            <Tr text={dice.stat} /> <strong>{dice.stat_value}</strong> :{' '}
+            <Tr text="base target" /> <strong>{dice.base_target}</strong>{' '}
+            <Tr text={dice.modifier > 0 ? 'raised to' : 'lowered to'} />{' '}
             <strong>{dice.target}</strong> ({dice.modifier > 0 ? '+' : ''}
             {dice.modifier})
           </p>
@@ -103,7 +110,8 @@ export function DiceRollOverlay({ dice, onFinish }: DiceRollOverlayProps) {
 
         {!rolling && dice.success && dice.gain ? (
           <p className="dice-detail mt-2 dice-gain">
-            +<strong>{dice.gain}</strong> progression vers l&apos;objectif
+            +<strong>{dice.gain}</strong>{' '}
+            <Tr text="toward the objective" />
           </p>
         ) : null}
 
@@ -114,7 +122,7 @@ export function DiceRollOverlay({ dice, onFinish }: DiceRollOverlayProps) {
                 className={`me-2 ${(dice.hp_change ?? 0) > 0 ? 'dice-gain' : 'dice-loss'}`}
               >
                 {(dice.hp_change ?? 0) > 0 ? '+' : '−'}
-                {Math.abs(dice.hp_change ?? 0).toFixed(0)} PV
+                {Math.abs(dice.hp_change ?? 0).toFixed(0)} HP
               </span>
             )}
             {(dice.mp_change ?? 0) !== 0 && (
@@ -135,7 +143,11 @@ export function DiceRollOverlay({ dice, onFinish }: DiceRollOverlayProps) {
             rolling ? '' : dice.success ? 'dice-verdict-success' : 'dice-verdict-failure'
           }`}
         >
-          {rolling ? '' : dice.success ? 'L’action parvient à bon port.' : 'L’action tourne mal…'}
+          {rolling
+            ? ''
+            : dice.success
+              ? <Tr text="The action succeeds." />
+              : <Tr text="The action goes awry…" />}
         </p>
       </Modal.Body>
     </Modal>

@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useNarrationAudio } from '../hooks/useNarrationAudio'
+import { useTranslation } from '../i18n/useTranslation'
 import { NarrationContext, useNarration, type NarrationContextValue } from './useNarration'
 
 const AUTO_READ_KEY = 'rpg-narration-auto-read'
@@ -18,6 +19,10 @@ const LEAVE_GRACE_MS = 200
  * que le mode « lecture au survol » à tout l'écran de jeu : le lecteur
  * (NarrationPlayer), la zone de survol (NarrationHoverZone) et le case à
  * cocher partagent le même état.
+ *
+ * Le texte reçu est déjà traduit vers la langue du joueur ; la langue est
+ * récupérée dans le contexte de traduction pour orienter la voix et la locale
+ * de la synthèse.
  */
 export function NarrationProvider({
   text,
@@ -26,7 +31,8 @@ export function NarrationProvider({
   text?: string
   children: ReactNode
 }) {
-  const audio = useNarrationAudio(text)
+  const { language } = useTranslation()
+  const audio = useNarrationAudio(text, language)
   const [autoRead, setAutoReadState] = useState<boolean>(() => {
     try {
       return localStorage.getItem(AUTO_READ_KEY) !== '0'

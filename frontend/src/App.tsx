@@ -21,6 +21,10 @@ import { DiceRollOverlay } from './components/DiceRollOverlay'
 import { GameBoard } from './components/GameBoard'
 import { GMWriting } from './components/GMWriting'
 import { PlayerStats } from './components/PlayerStats'
+import { LanguageSelector } from './i18n/LanguageSelector'
+import { SOURCE_LANGUAGE } from './i18n/languages'
+import { useTranslation, useTranslated } from './i18n/useTranslation'
+import { Tr } from './i18n/Tr'
 import { NarrationHoverZone, NarrationProvider } from './state/NarrationContext'
 import {
   DiceRoll,
@@ -37,11 +41,16 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
+/** Majuscule initiale d'une clé de stat avant traduction. */
+function statLabel(stat: string): string {
+  return stat.charAt(0).toUpperCase() + stat.slice(1)
+}
+
 function App() {
   const [scenarios, setScenarios] = useState<Scenario[]>([])
   const [selectedScenarioId, setSelectedScenarioId] = useState<string>('')
   const [selectedRoleName, setSelectedRoleName] = useState<string>('')
-  const [playerName, setPlayerName] = useState('Aventurier')
+  const [playerName, setPlayerName] = useState('Adventurer')
 
   const [game, setGame] = useState<Game | null>(null)
   const [players, setPlayers] = useState<Player[]>([])
@@ -87,6 +96,61 @@ function App() {
   const selectedRole =
     scenario?.roles.find((r) => r.name === selectedRoleName) ?? null
 
+  // --- Traduction du récit (API Translator, sur l'appareil) ---------------
+  // La dernière narration du maître de jeu est dérivée de l'historique, puis
+  // traduite UNE seule fois : l'affichage (GameBoard) et la lecture vocale
+  // (NarrationProvider) partagent le même texte, donc les segments énoncés
+  // et surlignés restent alignés.
+  //
+  // La traduction est mémorisée avec sa langue et sa source : tant qu'elle ne
+  // correspond pas (nouveau récit, changement de langue, modèle pas encore
+  // prêt), c'est la langue SOURCE qui s'affiche (repli gracieux, pas de
+  // placeholder). `readyTick` relance la traduction une fois le modèle de
+  // langue téléchargé (cas de l'auto-détection sans geste utilisateur).
+  const lastAssistant = [...history]
+    .reverse()
+    .find((h) => h.action_role === 'assistant')
+  const lastNarration = lastAssistant?.result.narration
+  const { language, supported: translationSupported, translate, readyTick } =
+    useTranslation()
+  const [narrationTranslation, setNarrationTranslation] = useState<{
+    source: string
+    lang: string
+    text: string
+  } | null>(null)
+  useEffect(() => {
+    if (!lastNarration) return
+    if (!translationSupported || language === SOURCE_LANGUAGE) return
+    let active = true
+    translate(lastNarration).then((result) => {
+      if (active) {
+        setNarrationTranslation({
+          source: lastNarration,
+          lang: language,
+          text: result,
+        })
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [lastNarration, language, translationSupported, translate, readyTick])
+  const narration =
+    narrationTranslation !== null &&
+    narrationTranslation.source === lastNarration &&
+    narrationTranslation.lang === language
+      ? narrationTranslation.text
+      : lastNarration
+
+  // Libellés accessibles (attributs : pas de <Tr>, valeur chaîne traduite).
+  const sfxAria = useTranslated(
+    sfxMuted ? 'Enable sound effects' : 'Mute sound effects'
+  )
+  const sfxTitle = useTranslated(
+    sfxMuted ? 'Sound effects muted' : 'Sound effects on'
+  )
+  const rulesAria = useTranslated('How do you play?')
+
   // Charger les scénarios + l'état de connexion au démarrage. Au retour
   // d'une connexion OIDC, l'URL porte ?auth=ok|error : on l'affiche puis on
   // nettoie la barre d'adresse.
@@ -98,7 +162,7 @@ function App() {
         if (params.has('auth')) {
           if (params.get('auth') === 'error') {
             setError(
-              "Connexion impossible : l'identification a échoué. Réessayez."
+              'Sign-in failed: authentication did not succeed. Please try again.'
             )
           }
           window.history.replaceState({}, '', window.location.pathname)
@@ -123,7 +187,7 @@ function App() {
           )
           .catch(() => undefined)
       } catch (err) {
-        setError('Impossible de charger les scénarios : ' + errorMessage(err))
+        setError('Failed to load scenarios: ' + errorMessage(err))
       } finally {
         setInitialLoading(false)
       }
@@ -171,15 +235,15 @@ function App() {
         scenario.roles[0]
 
       await GameApi.addPlayer(newGame.id, {
-        display_name: playerName.trim() || 'Aventurier',
-        role: role?.name ?? 'Aventurier',
+        display_name: playerName.trim() || 'Adventurer',
+        role: role?.name ?? 'Adventurer',
         stats: role?.stats ?? {},
         hp: 100,
         mp: 50,
       })
       await refreshGameState(newGame.id)
     } catch (err) {
-      setError('Erreur lors de la création de la partie : ' + errorMessage(err))
+      setError('Failed to create the game: ' + errorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -203,7 +267,7 @@ function App() {
       })
       await refreshGameState(game.id)
     } catch (err) {
-      setError("Impossible d'ajouter le personnage : " + errorMessage(err))
+      setError('Failed to add the character: ' + errorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -218,7 +282,7 @@ function App() {
       await GameApi.removePlayer(playerId)
       await refreshGameState(game.id)
     } catch (err) {
-      setError("Impossible de retirer le personnage : " + errorMessage(err))
+      setError('Failed to remove the character: ' + errorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -234,7 +298,7 @@ function App() {
       await GameApi.rollInitiative(game.id)
       await refreshGameState(game.id)
     } catch (err) {
-      setError("Impossible de lancer l'aventure : " + errorMessage(err))
+      setError('Failed to launch the adventure: ' + errorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -249,7 +313,7 @@ function App() {
       await GameApi.deleteGame(game.id)
       resetToMenu()
     } catch (err) {
-      setError("Impossible d'annuler la partie : " + errorMessage(err))
+      setError('Failed to cancel the game: ' + errorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -269,7 +333,7 @@ function App() {
       // Le récit est chargé : carillon doux annonçant qu'il est prêt.
       playWritingDone()
     } catch (err) {
-      setError('Le maître de jeu n’a pas pu jouer son tour : ' + errorMessage(err))
+      setError("The game master could not play its turn: " + errorMessage(err))
     } finally {
       setWriting(false)
       setBusy(false)
@@ -299,7 +363,7 @@ function App() {
       // Le récit est chargé : carillon doux annonçant qu'il est prêt.
       playWritingDone()
     } catch (err) {
-      setError('Erreur lors du tour : ' + errorMessage(err))
+      setError('Turn failed: ' + errorMessage(err))
     } finally {
       setDice(null)
       setWriting(false)
@@ -314,7 +378,7 @@ function App() {
       setError(null)
       await refreshGameState(gameId)
     } catch (err) {
-      setError('Impossible de reprendre la partie : ' + errorMessage(err))
+      setError('Failed to resume the game: ' + errorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -343,7 +407,9 @@ function App() {
     return (
       <div className="d-flex justify-content-center align-items-center vh-100">
         <Spinner animation="border" role="status">
-          <span className="visually-hidden">Chargement...</span>
+          <span className="visually-hidden">
+            <Tr text="Loading..." />
+          </span>
         </Spinner>
       </div>
     )
@@ -353,47 +419,50 @@ function App() {
   if (!game) {
     return (
       <Container className="mt-4 text-center">
-        {/* Barre de connexion (OIDC) : affichée seulement si le backend
-            a un fournisseur d'identité configuré. */}
-        {session?.configured && (
+        {/* Barre supérieure : sélecteur de langue (Chrome/Edge) + connexion
+            (OIDC, affichée seulement si le backend a un fournisseur
+            d'identité configuré). */}
+        {(session?.configured || translationSupported) && (
           <div className="d-flex justify-content-end align-items-center gap-2 mb-3">
-            {session.user ? (
-              <>
-                <span className="auth-chip">
-                  🛡 {session.user.display_name || session.user.email}
-                </span>
+            <LanguageSelector />
+            {session?.configured &&
+              (session.user ? (
+                <>
+                  <span className="auth-chip">
+                    🛡 {session.user.display_name || session.user.email}
+                  </span>
+                  <Button
+                    variant="outline-warning"
+                    size="sm"
+                    onClick={handleLogout}
+                  >
+                    <Tr text="Log out" />
+                  </Button>
+                </>
+              ) : (
                 <Button
                   variant="outline-warning"
                   size="sm"
-                  onClick={handleLogout}
+                  onClick={() => {
+                    window.location.href = AuthApi.loginUrl
+                  }}
                 >
-                  Se déconnecter
+                  <Tr text="Log in" />
                 </Button>
-              </>
-            ) : (
-              <Button
-                variant="outline-warning"
-                size="sm"
-                onClick={() => {
-                  window.location.href = AuthApi.loginUrl
-                }}
-              >
-                Se connecter
-              </Button>
-            )}
+              ))}
           </div>
         )}
 
-        <h2>Bienvenue dans RPG AI Game</h2>
+        <h2>
+          <Tr text="Welcome to RPG AI Game" />
+        </h2>
         <p className="text-hint">
-          Choisissez un scénario et un personnage. Seul ou à plusieurs :
-          chaque joueur a son propre personnage, et l&apos;aventure se joue
-          à tour de rôle.
+          <Tr text="Choose a scenario and a character. Alone or together: each player has their own character, and the adventure is played turn by turn." />
         </p>
 
         {error && (
           <Alert variant="danger" className="text-start mx-auto" style={{ maxWidth: 560 }}>
-            {error}
+            <Tr text={error} />
           </Alert>
         )}
 
@@ -404,17 +473,27 @@ function App() {
             className="card-glow text-start mx-auto p-3 mb-4"
             style={{ maxWidth: 560 }}
           >
-            <h5 className="dnd-title mb-3">Reprendre une partie</h5>
+            <h5 className="dnd-title mb-3">
+              <Tr text="Resume a game" />
+            </h5>
             {games.map((g) => {
               const scen = scenarios.find((s) => s.id === g.scenario_id)
               return (
                 <div key={g.id} className="lobby-item">
                   <div>
-                    <div className="stat-value">{scen?.name ?? 'Partie'}</div>
+                    <div className="stat-value">
+                      <Tr text={scen?.name ?? 'Game'} />
+                    </div>
                     <div className="lobby-item-meta">
-                      {g.active
-                        ? `Tour ${g.actual_turn} — progression ${g.successed_turns}/${g.max_successed_turns}`
-                        : 'Partie terminée'}
+                      {g.active ? (
+                        <>
+                          <Tr text="Turn" /> {g.actual_turn} —{' '}
+                          <Tr text="progress" /> {g.successed_turns}/
+                          {g.max_successed_turns}
+                        </>
+                      ) : (
+                        <Tr text="Game over" />
+                      )}
                     </div>
                   </div>
                   <Button
@@ -423,7 +502,7 @@ function App() {
                     onClick={() => resumeGame(g.id)}
                     disabled={busy}
                   >
-                    {g.active ? 'Continuer' : 'Revoir'}
+                    {g.active ? <Tr text="Continue" /> : <Tr text="View" />}
                   </Button>
                 </div>
               )
@@ -433,15 +512,15 @@ function App() {
 
         {scenarios.length === 0 ? (
           <Alert variant="warning" className="text-start mx-auto" style={{ maxWidth: 560 }}>
-            Aucun scénario disponible. Le backend en crée au démarrage
-            (« L&apos;île des dinosaures », « La Citadelle des Ombres »…) :
-            vérifiez que le backend tourne.
+            <Tr text="No scenario available. The backend creates them at startup (« Dinosaur Island », « The Citadel of Shadows »…): make sure the backend is running." />
           </Alert>
         ) : (
           <Card className="card-glow text-start mx-auto p-3" style={{ maxWidth: 720 }}>
             {/* Choix du scénario : une carte par scénario (nom, mode,
                 nombre maximum de joueurs, description, profils). */}
-            <Form.Label className="mb-2">Scénario</Form.Label>
+            <Form.Label className="mb-2">
+              <Tr text="Scenario" />
+            </Form.Label>
             <div className="row g-3 mb-3 text-start">
               {scenarios.map((s) => {
                 const active = s.id === selectedScenarioId
@@ -468,20 +547,25 @@ function App() {
                     >
                       <Card.Body>
                         <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
-                          <span className="dnd-title">{s.name}</span>
-                          <Badge bg={s.mode === 'PVP' ? 'danger' : 'success'}>
+                          <span className="dnd-title">
+                            <Tr text={s.name} />
+                          </span>
+                          <Badge bg={s.mode.toUpperCase() === 'PVP' ? 'danger' : 'success'}>
                             {s.mode}
                           </Badge>
                         </div>
-                        <p className="role-preview-desc mb-2">{s.description}</p>
+                        <p className="role-preview-desc mb-2">
+                          <Tr text={s.description} />
+                        </p>
                         <div className="d-flex flex-wrap gap-1">
                           <Badge bg="secondary">
                             {s.max_players}{' '}
-                            joueur{s.max_players > 1 ? 's' : ''} max
+                            <Tr text={s.max_players > 1 ? 'players' : 'player'} />{' '}
+                            <Tr text="max" />
                           </Badge>
                           {s.roles.map((r) => (
                             <Badge key={r.id} bg="dark" className="stat-badge">
-                              {r.name}
+                              <Tr text={r.name} />
                             </Badge>
                           ))}
                         </div>
@@ -495,14 +579,16 @@ function App() {
             {scenario && (
               <>
                 <Form.Group className="mb-3" controlId="roleSelect">
-                  <Form.Label>Personnage</Form.Label>
+                  <Form.Label>
+                    <Tr text="Character" />
+                  </Form.Label>
                   <Form.Select
                     value={selectedRoleName}
                     onChange={(e) => setSelectedRoleName(e.target.value)}
                   >
                     {scenario.roles.map((r) => (
                       <option key={r.id} value={r.name}>
-                        {r.name}
+                        <Tr text={r.name} />
                       </option>
                     ))}
                   </Form.Select>
@@ -512,18 +598,22 @@ function App() {
                 {selectedRole && (
                   <div className="stats-container text-start mb-3">
                     <div className="d-flex justify-content-between align-items-baseline mb-1">
-                      <span className="stat-name">Personnage choisi</span>
+                      <span className="stat-name">
+                        <Tr text="Chosen character" />
+                      </span>
                       <span className="stat-value" style={{ fontSize: '1.05rem' }}>
-                        {selectedRole.name}
+                        <Tr text={selectedRole.name} />
                       </span>
                     </div>
                     {selectedRole.description && (
-                      <p className="role-preview-desc">{selectedRole.description}</p>
+                      <p className="role-preview-desc">
+                        <Tr text={selectedRole.description} />
+                      </p>
                     )}
                     {Object.entries(selectedRole.stats).map(([stat, value]) => (
                       <div key={stat} className="stat-item">
                         <span className="stat-name">
-                          {stat.charAt(0).toUpperCase() + stat.slice(1)}
+                          <Tr text={statLabel(stat)} />
                         </span>
                         <span className="stat-value">{value}</span>
                       </div>
@@ -532,12 +622,14 @@ function App() {
                 )}
 
                 <Form.Group className="mb-3" controlId="playerName">
-                  <Form.Label>Nom du joueur</Form.Label>
+                  <Form.Label>
+                    <Tr text="Player name" />
+                  </Form.Label>
                   <Form.Control
                     type="text"
                     value={playerName}
                     onChange={(e) => setPlayerName(e.target.value)}
-                    placeholder="Aventurier"
+                    placeholder="Adventurer"
                   />
                 </Form.Group>
               </>
@@ -553,10 +645,11 @@ function App() {
                 {busy ? (
                   <>
                     <Spinner as="span" animation="border" size="sm" role="status" aria-hidden="true" />
-                    {' '}Début de la partie...
+                    {' '}
+                    <Tr text="Starting the game..." />
                   </>
                 ) : (
-                  "Démarrer l'aventure"
+                  <Tr text="Start the adventure" />
                 )}
               </Button>
             </div>
@@ -587,16 +680,12 @@ function App() {
     .find((h) => h.result.dice)?.result.dice
   const currentPlayer =
     players.find((p) => p.id === game.current_player_id) ?? null
-  const lastAssistant = [...history]
-    .reverse()
-    .find((h) => h.action_role === 'assistant')
   const currentOptions = lastAssistant?.result.options ?? []
-  // Dernière narration du maître de jeu : lue par le lecteur vocal.
-  const lastNarration = lastAssistant?.result.narration
   const isPlayerTurn = game.phase === 'PLAYER'
   const progressPercent = Math.round(
     (game.successed_turns / game.max_successed_turns) * 100
   )
+  const aliveCount = players.filter((p) => p.alive).length
 
   return (
     <>
@@ -605,23 +694,20 @@ function App() {
           <Navbar.Brand>RPG AI Game</Navbar.Brand>
           <div className="ms-auto d-flex align-items-center gap-2">
             <Badge bg="secondary">
-              {scenarios.find((s) => s.id === game.scenario_id)?.name ??
-                'Partie en cours'}
+              <Tr
+                text={
+                  scenarios.find((s) => s.id === game.scenario_id)?.name ??
+                  'Game in progress'
+                }
+              />
             </Badge>
+            <LanguageSelector />
             <Button
               variant="outline-light"
               size="sm"
               onClick={() => setSfxMuted(!sfxMuted)}
-              aria-label={
-                sfxMuted
-                  ? 'Activer les effets sonores'
-                  : 'Couper les effets sonores'
-              }
-              title={
-                sfxMuted
-                  ? 'Effets sonores coupés'
-                  : 'Effets sonores actifs'
-              }
+              aria-label={sfxAria}
+              title={sfxTitle}
             >
               {sfxMuted ? '🔇' : '🔊'}
             </Button>
@@ -629,7 +715,7 @@ function App() {
               variant="outline-light"
               size="sm"
               onClick={() => setShowRules(true)}
-              aria-label="Comment se joue la partie ?"
+              aria-label={rulesAria}
             >
               ?
             </Button>
@@ -639,7 +725,7 @@ function App() {
               onClick={resetToMenu}
               disabled={busy}
             >
-              Nouvelle partie
+              <Tr text="New game" />
             </Button>
           </div>
         </Container>
@@ -649,7 +735,9 @@ function App() {
         {/* Progression vers l'objectif */}
         <div className="mb-4">
           <div className="d-flex justify-content-between mb-1">
-            <span className="stat-name">Progression vers l&apos;objectif</span>
+            <span className="stat-name">
+              <Tr text="Progress toward the objective" />
+            </span>
             <span className="stat-value">
               {game.successed_turns}/{game.max_successed_turns} ({progressPercent}%)
             </span>
@@ -658,17 +746,16 @@ function App() {
           <div className="progress-hint mt-2">
             {lastDice && !lastDice.success ? (
               <span className="progress-hint-warning">
-                ⚠ Dernier jet en échec : la progression ne bouge pas — trouve
-                un moyen de revenir sur le chemin.
+                ⚠{' '}
+                <Tr text="Last roll failed: progress does not move — find a way to get back on track." />
               </span>
             ) : progressPercent >= 75 ? (
               <span className="progress-hint-success">
-                Les joueurs approchent de l&apos;objectif…
+                <Tr text="The players are closing in on the objective…" />
               </span>
             ) : (
               <span>
-                Un jet réussi rapproche les joueurs de l&apos;objectif ; un
-                échec oblige à se ressaisir.
+                <Tr text="A successful roll brings the players closer to the objective; a failure forces them to regroup." />
               </span>
             )}
           </div>
@@ -676,41 +763,55 @@ function App() {
 
         {error && (
           <Alert variant="danger" dismissible onClose={() => setError(null)}>
-            {error}
+            <Tr text={error} />
           </Alert>
         )}
 
         <Row className="g-4">
           <Col md={8}>
-            <NarrationProvider text={lastNarration}>
+            <NarrationProvider text={narration}>
               <NarrationHoverZone>
-                <GameBoard game={game} history={history} />
+                <GameBoard game={game} history={history} narration={narration} />
 
                 {gameOver ? (
                   isVictory ? (
                     <Alert variant="success" className="mt-3">
-                      <h5>🏁 Objectif atteint !</h5>
+                      <h5>
+                        🏁 <Tr text="Objective reached!" />
+                      </h5>
                       <p className="mb-2">
-                        Les joueurs ont atteint le but du scénario.
+                        <Tr text="The players have achieved the scenario's goal." />
                       </p>
                       <Button variant="outline-success" onClick={resetToMenu}>
-                        Retour au menu
+                        <Tr text="Back to menu" />
                       </Button>
                     </Alert>
                   ) : (
                     <Alert variant="danger" className="mt-3">
-                      <h5>💀 Partie perdue</h5>
+                      <h5>
+                        💀 <Tr text="Defeat" />
+                      </h5>
                       <p className="mb-2">
-                        {fallenPlayers.length > 1
-                          ? `Toute l'équipe est tombée : ${fallenPlayers
+                        {fallenPlayers.length > 1 ? (
+                          <>
+                            <Tr text="The whole team has fallen" />:{' '}
+                            {fallenPlayers
                               .map((p) => p.display_name)
-                              .join(', ')}. L'aventure s'arrête ici.`
-                          : fallenPlayers.length === 1
-                            ? `${fallenPlayers[0].display_name} est tombé au combat : l'aventure s'arrête ici.`
-                            : "L'aventure s'arrête ici."}
+                              .join(', ')}
+                            . <Tr text="The adventure ends here." />
+                          </>
+                        ) : fallenPlayers.length === 1 ? (
+                          <>
+                            {fallenPlayers[0].display_name}{' '}
+                            <Tr text="has fallen in combat" />:{' '}
+                            <Tr text="the adventure ends here." />
+                          </>
+                        ) : (
+                          <Tr text="The adventure ends here." />
+                        )}
                       </p>
                       <Button variant="outline-danger" onClick={resetToMenu}>
-                        Retour au menu
+                        <Tr text="Back to menu" />
                       </Button>
                     </Alert>
                   )
@@ -719,31 +820,22 @@ function App() {
                      maître de jeu, chaque joueur peut rejoindre avec son
                      personnage (un profil par joueur). */
                   <Card className="card-glow mt-3 text-start p-3">
-                    <h5 className="dnd-title mb-1">Rassemblez l&apos;équipe</h5>
+                    <h5 className="dnd-title mb-1">
+                      <Tr text="Gather the team" />
+                    </h5>
                     <p className="text-hint mb-3">
-                      L&apos;aventure commence dès que l&apos;équipe est prête.
-                      Chaque personnage a son profil ; les tours suivront
-                      l&apos;ordre tiré au sort au lancement.
+                      <Tr text="The adventure begins as soon as the team is ready. Each character has its own role; turns will follow the order drawn at launch." />
                     </p>
 
                     <div className="mb-3">
                       {players.map((p) => (
-                        <div key={p.id} className="lobby-item">
-                          <div>
-                            <div className="stat-value">{p.display_name}</div>
-                            <div className="lobby-item-meta">{p.role}</div>
-                          </div>
-                          <Button
-                            size="sm"
-                            variant="outline-danger"
-                            onClick={() => removeCharacter(p.id)}
-                            disabled={busy || players.length <= 1}
-                            aria-label={`Retirer ${p.display_name} de l'équipe`}
-                            title="Retirer ce personnage"
-                          >
-                            ×
-                          </Button>
-                        </div>
+                        <TeamMemberRow
+                          key={p.id}
+                          player={p}
+                          busy={busy}
+                          canRemove={players.length > 1}
+                          onRemove={removeCharacter}
+                        />
                       ))}
                     </div>
 
@@ -753,7 +845,7 @@ function App() {
                         takenRoles={players.map((p) => p.role)}
                         onSubmit={addCharacter}
                         disabled={busy}
-                        ctaLabel="Rejoindre l'équipe"
+                        ctaLabel="Join the team"
                       />
                     )}
 
@@ -763,19 +855,19 @@ function App() {
                         onClick={launchAdventure}
                         disabled={busy}
                       >
-                        🎲 Lancer l&apos;aventure
+                        🎲 <Tr text="Launch the adventure" />
                       </Button>
                       <Button
                         variant="outline-secondary"
                         onClick={cancelGame}
                         disabled={busy}
                       >
-                        Annuler la partie
+                        <Tr text="Cancel the game" />
                       </Button>
                     </div>
                   </Card>
                 ) : writing ? (
-                  <GMWriting label="Le maître de jeu écrit le récit" />
+                  <GMWriting />
                 ) : isPlayerTurn ? (
                   currentOptions.length > 0 ? (
                     <>
@@ -783,13 +875,13 @@ function App() {
                           l'ordre de passage à plusieurs. */}
                       {players.length > 1 && currentPlayer && (
                         <div className="turn-banner mt-3">
-                          🎲 Au tour de{' '}
+                          🎲 <Tr text="Turn:" />{' '}
                           <strong>{currentPlayer.display_name}</strong>
                           <span className="turn-banner-sub">
                             {' '}
-                            — {players.filter((p) => p.alive).length}{' '}
-                            personnage{players.filter((p) => p.alive).length > 1 ? 's' : ''} en
-                            jeu, à tour de rôle
+                            — {aliveCount}{' '}
+                            <Tr text={aliveCount > 1 ? 'characters' : 'character'} />{' '}
+                            <Tr text="in play, taking turns" />
                           </span>
                         </div>
                       )}
@@ -802,13 +894,13 @@ function App() {
                     </>
                   ) : (
                     <Button variant="primary" size="lg" onClick={playAiTurn}>
-                      Continuer l’aventure
+                      <Tr text="Continue the adventure" />
                     </Button>
                   )
                 ) : (
                   <div className="d-grid gap-2 mt-3">
                     <Button variant="primary" size="lg" onClick={playAiTurn}>
-                      🎲 Jouer le tour du maître de jeu
+                      🎲 <Tr text="Play the game master's turn" />
                     </Button>
                   </div>
                 )}
@@ -822,7 +914,7 @@ function App() {
               <div key={p.id} className={p.id === currentPlayer?.id ? '' : 'mt-3'}>
                 {p.id === currentPlayer?.id && (
                   <Badge bg="warning" text="dark" className="mb-2">
-                    Au tour de ce personnage
+                    <Tr text="This character's turn" />
                   </Badge>
                 )}
                 <PlayerStats player={p} />
@@ -844,46 +936,117 @@ function App() {
       >
         <Modal.Header closeButton>
           <Modal.Title id="rules-modal-title">
-            Comment se joue la partie ?
+            <Tr text="How do you play?" />
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <ul className="mb-0">
             <li className="mb-2">
-              Chaque option choisie donne lieu à un <strong>jet de dé</strong>{' '}
-              (% d100), ajusté par les <strong>stats du personnage</strong>{' '}
-              liées à l&apos;action.
+              <Tr text="Each chosen option triggers a" />{' '}
+              <strong>
+                <Tr text="dice roll" />
+              </strong>{' '}
+              <Tr text="(d100 %), adjusted by the character's" />{' '}
+              <strong>
+                <Tr text="stats" />
+              </strong>{' '}
+              <Tr text="related to the action." />
             </li>
             <li className="mb-2">
-              <strong>Jet réussi</strong> : la <strong>progression vers
-              l&apos;objectif</strong> avance — et plus la tentative est
-              risquée, plus elle rapporte (jusqu&apos;à +5).
+              <strong>
+                <Tr text="Successful roll" />
+              </strong>
+              : <Tr text="progress toward the objective" />{' '}
+              <Tr text="advances — and the riskier the attempt, the more it pays (up to +5)." />
             </li>
             <li className="mb-2">
-              <strong>Jet échoué</strong> : la progression ne bouge pas — il
-              faut <strong>trouver un moyen de se ressaisir</strong> et de
-              revenir sur le chemin (les options proposées le permettent).
+              <strong>
+                <Tr text="Failed roll" />
+              </strong>
+              : <Tr text="progress does not move — you must" />{' '}
+              <strong>
+                <Tr text="find a way to recover" />
+              </strong>{' '}
+              <Tr text="and get back on track (the proposed options make it possible)." />
             </li>
             <li className="mb-2">
-              <strong>30/30</strong> : l&apos;objectif du scénario est atteint
-              — <strong>victoire</strong>.
+              <strong>30/30</strong>
+              : <Tr text="the scenario's objective is reached —" />{' '}
+              <strong>
+                <Tr text="victory" />
+              </strong>
+              .
             </li>
             <li className="mb-2">
-              <strong>PV à 0</strong> : le personnage est{' '}
-              <strong>hors de combat</strong> et ne joue plus de tour. En
-              solo, sa mort met fin à l&apos;aventure ; à plusieurs, la
-              défaite ne frappe que si <strong>toute l&apos;équipe</strong>{' '}
-              est tombée.
+              <strong>
+                <Tr text="HP at 0" />
+              </strong>
+              : <Tr text="the character is" />{' '}
+              <strong>
+                <Tr text="out of combat" />
+              </strong>{' '}
+              <Tr text="and no longer plays turns. Solo, their death ends the adventure; together, defeat only strikes if" />{' '}
+              <strong>
+                <Tr text="the whole team" />
+              </strong>{' '}
+              <Tr text="has fallen." />
             </li>
             <li>
-              <strong>À plusieurs</strong> : chaque joueur a son personnage
-              et son profil ; on joue <strong>à tour de rôle</strong>, dans
-              l&apos;ordre tiré au sort au lancement de l&apos;aventure.
+              <strong>
+                <Tr text="Multiplayer" />
+              </strong>
+              : <Tr text="each player has their own character and role; play is" />{' '}
+              <strong>
+                <Tr text="turn-based" />
+              </strong>
+              , <Tr text="in the order drawn at the launch of the adventure." />
             </li>
           </ul>
         </Modal.Body>
       </Modal>
     </>
+  )
+}
+
+/**
+ * Une ligne du rassemblement coopératif (avant lancement) : nom du joueur,
+ * rôle et retrait du personnage. Libellés accessibles traduits (hook dans le
+ * composant — impossible dans le `.map()` du parent).
+ */
+function TeamMemberRow({
+  player,
+  busy,
+  canRemove,
+  onRemove,
+}: {
+  player: Player
+  busy: boolean
+  canRemove: boolean
+  onRemove: (playerId: string) => void
+}) {
+  const removeLabel = useTranslated(
+    `Remove ${player.display_name} from the team`
+  )
+  const removeTitle = useTranslated('Remove this character')
+  return (
+    <div className="lobby-item">
+      <div>
+        <div className="stat-value">{player.display_name}</div>
+        <div className="lobby-item-meta">
+          <Tr text={player.role} />
+        </div>
+      </div>
+      <Button
+        size="sm"
+        variant="outline-danger"
+        onClick={() => onRemove(player.id)}
+        disabled={busy || !canRemove}
+        aria-label={removeLabel}
+        title={removeTitle}
+      >
+        ×
+      </Button>
+    </div>
   )
 }
 

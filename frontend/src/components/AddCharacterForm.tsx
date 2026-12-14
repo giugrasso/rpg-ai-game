@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button, Form, Spinner } from 'react-bootstrap'
 import { Scenario } from '../types/gameTypes'
+import { Tr } from '../i18n/Tr'
 
 interface AddCharacterFormProps {
   scenario: Scenario
@@ -16,13 +17,16 @@ interface AddCharacterFormProps {
  * Formulaire « ajouter un personnage » (rassemblement coopératif) : nom du
  * joueur + profil issu du scénario. Les profils déjà attribués sont écartés
  * — un personnage et un profil par joueur.
+ *
+ * Le nom du profil affiché est traduit, mais la valeur soumise au backend
+ * reste le nom source (clé d'attribution du profil).
  */
 export function AddCharacterForm({
   scenario,
   takenRoles,
   onSubmit,
   disabled = false,
-  ctaLabel = 'Ajouter le personnage',
+  ctaLabel = 'Add character',
 }: AddCharacterFormProps) {
   const taken = new Set(takenRoles.map((r) => r.trim().toLowerCase()))
   const availableRoles = scenario.roles.filter(
@@ -62,8 +66,7 @@ export function AddCharacterForm({
   if (availableRoles.length === 0) {
     return (
       <p className="text-hint mb-0">
-        Tous les profils du scénario sont attribués — la partie compte déjà
-        son maximum de personnages.
+        <Tr text="Every role of the scenario is taken — the game already has its maximum number of characters." />
       </p>
     )
   }
@@ -71,12 +74,14 @@ export function AddCharacterForm({
   return (
     <div className="d-flex flex-wrap gap-2 align-items-end">
       <Form.Group className="flex-grow-1" style={{ minWidth: 160 }}>
-        <Form.Label className="mb-1">Nom du joueur</Form.Label>
+        <Form.Label className="mb-1">
+          <Tr text="Player name" />
+        </Form.Label>
         <Form.Control
           type="text"
           value={playerName}
           onChange={(e) => setPlayerName(e.target.value)}
-          placeholder="Aventurier"
+          placeholder="Adventurer"
           disabled={disabled || submitting}
           onKeyDown={(e) => {
             if (e.key === 'Enter') submit()
@@ -84,7 +89,9 @@ export function AddCharacterForm({
         />
       </Form.Group>
       <Form.Group style={{ minWidth: 160 }}>
-        <Form.Label className="mb-1">Profil</Form.Label>
+        <Form.Label className="mb-1">
+          <Tr text="Role" />
+        </Form.Label>
         <Form.Select
           value={roleName}
           onChange={(e) => setRoleName(e.target.value)}
@@ -92,7 +99,7 @@ export function AddCharacterForm({
         >
           {availableRoles.map((r) => (
             <option key={r.id} value={r.name}>
-              {r.name}
+              <Tr text={r.name} />
             </option>
           ))}
         </Form.Select>
@@ -109,7 +116,7 @@ export function AddCharacterForm({
             {' '}...
           </>
         ) : (
-          ctaLabel
+          <Tr text={ctaLabel} />
         )}
       </Button>
     </div>

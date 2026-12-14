@@ -78,6 +78,6 @@ npm run build   # tsc -b && vite build
 
 ## Git
 
-- **Check the current branch before editing.** Le multi-scénario + coop vit sur `multi-scenarios-coop` (depuis `main`).
+- **Check the current branch before editing.** Le travail se fait directement sur `main` ; les branches de fonctionnalités passées (dont `multi-scenarios-coop` : multi-scénario + coop) sont fusionnées et ne sont plus utilisées.
 - `ia/ollama/` contains runtime data including **SSH private keys** (`id_ed25519*`) : gitignored, never commit.
 - `.gitignore` ignores `*.lock` (including `poetry.lock`) and `*.old`.

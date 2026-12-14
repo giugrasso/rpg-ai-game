@@ -151,11 +151,15 @@ async def get_games(
 ) -> Sequence[Game]:
     """Récupérer les parties avec leur scénario.
 
-    `user_id` renseigné : uniquement les parties de ce compte. Sinon :
-    toutes les parties (mode invité, comportement historique).
+    `user_id` renseigné : uniquement les parties de ce compte. `user_id`
+    vide (invité) : uniquement les parties SANS compte (`user_id IS NULL`) —
+    les parties rattachées à un compte connecté ne sont jamais listées pour
+    un invité (elles lui restent invisibles).
     """
     query = select(Game).options(selectinload(Game.scenario))  # type: ignore
-    if user_id is not None:
+    if user_id is None:
+        query = query.where(Game.user_id.is_(None))
+    else:
         query = query.where(Game.user_id == user_id)
     result = await db.execute(query)
     return result.scalars().all()

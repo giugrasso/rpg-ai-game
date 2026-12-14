@@ -150,6 +150,12 @@ function App() {
     sfxMuted ? 'Sound effects muted' : 'Sound effects on'
   )
   const rulesAria = useTranslated('How do you play?')
+  // Accueil : suppression d'une partie sauvegardée (propriétaire connecté).
+  const deleteConfirmMsg = useTranslated(
+    'Delete this game permanently? This cannot be undone.'
+  )
+  const deleteAria = useTranslated('Delete this game')
+  const deleteTitle = useTranslated('Delete this game permanently')
 
   // Charger les scénarios + l'état de connexion au démarrage. Au retour
   // d'une connexion OIDC, l'URL porte ?auth=ok|error : on l'affiche puis on
@@ -384,6 +390,24 @@ function App() {
     }
   }
 
+  // Supprimer une partie sauvegardée depuis l'accueil (propriétaire connecté
+  // uniquement — le backend rejette toute autre suppression). Confirmation
+  // demandée : l'action est définitive.
+  const deleteSavedGame = async (gameId: string) => {
+    if (!window.confirm(deleteConfirmMsg)) return
+    try {
+      setBusy(true)
+      setError(null)
+      await GameApi.deleteGame(gameId)
+      // Retirer la partie de la liste affichée (pas de rechargement complet).
+      setGames((gs) => gs.filter((g) => g.id !== gameId))
+    } catch (err) {
+      setError('Failed to delete the game: ' + errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   // Déconnexion : retour en mode invité, recharge des parties visibles
   const handleLogout = async () => {
     try {
@@ -466,8 +490,10 @@ function App() {
           </Alert>
         )}
 
-        {/* Reprendre une partie : celles du compte connecté, ou toutes
-            les parties en mode invité. */}
+        {/* Reprendre une partie : un compte connecté voit SES parties
+            (supprimables d'un 🗑) ; l'invité ne voit que les parties SANS
+            compte (créées par des invités) — les parties des joueurs
+            connectés lui restent invisibles. */}
         {games.length > 0 && (
           <Card
             className="card-glow text-start mx-auto p-3 mb-4"
@@ -496,14 +522,31 @@ function App() {
                       )}
                     </div>
                   </div>
-                  <Button
-                    size="sm"
-                    variant={g.active ? 'primary' : 'outline-secondary'}
-                    onClick={() => resumeGame(g.id)}
-                    disabled={busy}
-                  >
-                    {g.active ? <Tr text="Continue" /> : <Tr text="View" />}
-                  </Button>
+                  <div className="d-flex align-items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant={g.active ? 'primary' : 'outline-secondary'}
+                      onClick={() => resumeGame(g.id)}
+                      disabled={busy}
+                    >
+                      {g.active ? <Tr text="Continue" /> : <Tr text="View" />}
+                    </Button>
+                    {/* Suppression réservée aux joueurs connectés : la liste
+                        n'expose que leurs parties (le backend filtrerait
+                        de toute façon toute autre suppression). */}
+                    {session?.user && (
+                      <Button
+                        size="sm"
+                        variant="outline-danger"
+                        onClick={() => deleteSavedGame(g.id)}
+                        disabled={busy}
+                        aria-label={deleteAria}
+                        title={deleteTitle}
+                      >
+                        🗑
+                      </Button>
+                    )}
+                  </div>
                 </div>
               )
             })}

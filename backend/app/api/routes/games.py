@@ -242,9 +242,11 @@ async def get_game(
     game = await crud.get_game(db, game_id)
     if not game:
         raise HTTPException(status_code=404, detail="Game not found")
-    # Une partie rattachée à un compte n'est visible que par son propriétaire
-    # (les parties invité, user_id None, restent accessibles comme avant).
-    if user and game.user_id and game.user_id != user.id:
+    # Une partie rattachée à un compte n'est visible que par son propriétaire :
+    # un invité (pas de compte) ne peut pas non plus y accéder, et encore moins
+    # la partie d'un joueur connecté. Les parties SANS compte (user_id None,
+    # créées par des invités) restent accessibles à tous.
+    if game.user_id is not None and (user is None or game.user_id != user.id):
         raise HTTPException(status_code=404, detail="Game not found")
     return game
 
@@ -262,9 +264,22 @@ async def get_game_players(
 
 
 @router.delete("/game/{game_id}", status_code=204)
-async def delete_game(game_id: UUID, db: AsyncSession = Depends(get_session)):
+async def delete_game(
+    game_id: UUID,
+    db: AsyncSession = Depends(get_session),
+    user: User | None = Depends(get_current_user),
+):
+    """Supprime une partie (historique et personnages inclus).
+
+    Contrôle d'accès : une partie rattachée à un compte n'est supprimable
+    que par son propriétaire (sinon 404 — même principe que le GET, la partie
+    n'est pas révélée). Les parties SANS compte (invité) restent supprimables
+    par tous, pour annuler un rassemblement qui n'a pas encore été lancé.
+    """
     game = await crud.get_game(db, game_id)
     if not game:
+        raise HTTPException(status_code=404, detail="Game not found")
+    if game.user_id is not None and (user is None or game.user_id != user.id):
         raise HTTPException(status_code=404, detail="Game not found")
     await crud.delete_game(db, game)
 

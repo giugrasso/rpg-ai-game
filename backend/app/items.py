@@ -49,6 +49,38 @@ ROLE_ITEMS: dict[str, list[tuple[str, str]]] = {
         ("Carte partielle", "Relevés à main levée, bourrés de zones entières."),
         ("Briquet", "Le feu : chaleur, eau bouillie, moral."),
     ],
+    "Bibliophile": [
+        ("Loupe", "Grossit les petits caractères, les filigranes et les traces effacées."),
+        ("Carnet de notes", "Recopier les indices avant qu'ils ne s'évadent de la mémoire."),
+        ("Gants de coton", "Manier les pages fragiles sans y laisser marque."),
+        ("Plume et encre", "Copier un texte avant qu'il ne s'efface — s'il le faut."),
+        ("Marque-page de satin", "Marquer plusieurs volumes à la fois sans les abîmer."),
+        ("Catalogue ancien", "L'inventaire des ouvrages de la bibliothèque — il en manque quelques-uns."),
+    ],
+    "Horloger": [
+        ("Tournevis d'horloger", "Les pointes les plus fines, pour les vis les plus discrètes."),
+        ("Loupe d'atelier", "Une lentille montée sur tube, pour compter les dents d'une roue."),
+        ("Pinces de précision", "Trois tailles pour saisir ressorts, goupilles et pivots cassés."),
+        ("Huile fine", "Une goutte sur un essieu qui grogne, et le mécanisme avoue."),
+        ("Petites roues dentées", "Des roues de rechange, pour un mécanisme cabossé."),
+        ("Coffret à goupilles", "Des goupilles de tous diamètres, pour refaire prise ailleurs."),
+    ],
+    "Medium": [
+        ("Pendule", "Une pierre suspendue à un fil de soie : pour les portes et les doutes."),
+        ("Encens et sautoir", "Une odeur qui mincit le voile entre les vivants et les autres."),
+        ("Bougie blanche", "Cire pure, mèche tressée : un cercle de lumière où les esprits se rangent."),
+        ("Jeu de tarot", "Un jeu usé, que la main connaît mieux que les mots."),
+        ("Planchette", "Un bois lisse sur trois pieds : les morts aiment écrire droit."),
+        ("Ruban de deuil", "Un lien noir que la maison reconnaît — et qui l'ouvre parfois."),
+    ],
+    "Serrurière": [
+        ("Crochets de serrurier", "Deux lames fines pour les serrures qui n'aiment pas la force."),
+        ("Ciseau et maillet", "Forcer avec précision, quand la clé reste sourde."),
+        ("Limes plates", "Rendre friable un panneton trop têtu."),
+        ("Poudre de graphite", "La mine du crayon : une serrure qui grippe finit par avouer."),
+        ("Pince universelle", "Embrasser, tourner, tenir : là où la clé refuse, la pince insiste."),
+        ("Gants de cuir", "Protéger les mains des arêtes, des pièces et des pièges à ressort."),
+    ],
 }
 
 GENERIC_ITEMS: list[tuple[str, str]] = [

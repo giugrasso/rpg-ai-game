@@ -467,6 +467,15 @@ du manoir comporte trois serrures — argent, or, fer — et une plaque :
 - C'est une **aventure escape game** : le manoir est le personnage
   principal. Décris chaque pièce avec **précision** — un escape game vit
   par ses indices.
+- **Des chambres sous clef (IMPÉRATIF)** : les chambres du couloir ouest se
+  ferment **de l'extérieur** — la poignée ne tourne pas, la serrure ne se
+  commande pas de l'intérieur — et les fenêtres sont murées. Personne ne
+  quitte ni ne rejoint une chambre librement. Tout déplacement (sortir de sa
+  chambre, rejoindre un camarade, atteindre une aile du manoir) exige un
+  **déclencheur résolu** : l'énigme locale, un mécanisme, un indice, un geste
+  d'Éléonore. Ne fais jamais sortir, entrer ou traverser d'une pièce à
+  l'autre sans avoir justifié l'ouverture — un manoir dont les portes
+  s'ouvrent toutes seules n'est plus une énigme.
 - **Chaque énigme doit être résoluble par le raisonnement** à partir des
   éléments décrits : donne des indices **précis** (un titre de livre, la
   forme d'une roue, une date sur une lettre…). N'exige jamais de

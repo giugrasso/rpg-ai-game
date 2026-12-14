@@ -11,12 +11,14 @@
   },
   "dependencies": {
     "bootstrap": "^5.3.8",
+    "markdown-it": "^15.0.3",
     "react": "^19.1.1",
     "react-bootstrap": "^2.10.10",
     "react-dom": "^19.1.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.33.0",
+    "@types/markdown-it": "^14.2.0",
     "@types/react": "^19.1.10",
     "@types/react-dom": "^19.1.7",
     "@vitejs/plugin-react": "^5.0.0",

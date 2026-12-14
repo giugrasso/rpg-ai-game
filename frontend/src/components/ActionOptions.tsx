@@ -3,6 +3,7 @@ import { Option, Player } from '../types/gameTypes'
 import { useTranslated } from '../i18n/useTranslation'
 import { Tr } from '../i18n/Tr'
 import { useNarration } from '../state/useNarration'
+import { Markdown } from './Markdown'
 
 interface ActionOptionsProps {
   options: Option[]
@@ -106,7 +107,7 @@ function OptionCard({
       style={disabled ? { pointerEvents: 'none' } : undefined}
     >
       <div className="d-flex flex-column">
-        <div className="fw-bold mb-2">{description}</div>
+        <Markdown text={description} as="div" className="fw-bold mb-2" />
 
         <div className="d-flex justify-content-between align-items-center mt-2">
           <div className="stat-details">

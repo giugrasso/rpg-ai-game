@@ -5,6 +5,7 @@ import { splitIntoSegments } from '../hooks/useNarrationAudio'
 import { useTranslated } from '../i18n/useTranslation'
 import { Tr } from '../i18n/Tr'
 import { useNarration } from '../state/useNarration'
+import { Markdown } from './Markdown'
 import { NarrationPlayer } from './NarrationPlayer'
 
 interface GameBoardProps {
@@ -65,16 +66,16 @@ export function GameBoard({ game, history, narration }: GameBoardProps) {
         >
           {segments.length > 0 ? (
             segments.map((segment, i) => (
-              <p
+              <Markdown
                 key={i}
+                text={segment}
+                as="p"
                 className={
                   i === activeIndex
                     ? 'narration-segment narration-segment-active'
                     : 'narration-segment'
                 }
-              >
-                {segment}
-              </p>
+              />
             ))
           ) : (
             lastNarration || <Tr text="The game is about to begin..." />
@@ -125,10 +126,11 @@ function LogEntryRow({ entry }: { entry: HistoryEntry }) {
           {new Date(entry.timestamp).toLocaleTimeString()}
         </span>
       </div>
-      <div className="log-text mt-1">
-        {excerpt}
-        {truncated ? '…' : ''}
-      </div>
+      <Markdown
+        text={excerpt + (truncated ? '…' : '')}
+        as="div"
+        className="log-text mt-1"
+      />
     </div>
   )
 }

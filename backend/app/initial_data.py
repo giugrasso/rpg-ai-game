@@ -296,6 +296,200 @@ Votre mission : récupérer l'artefact avant que la vallée ne meure à son tour
     )
 
 
+def _mansion_scenario() -> ScenarioSchema:
+    """« Le Manoir des Trois Clés » : escape game coopératif — les joueurs
+    se réveillent sans mémoire dans un manoir-énigme et doivent found
+    trois clés pour ouvrir la grande porte."""
+    return ScenarioSchema(
+        name="Le Manoir des Trois Clés",
+        description=(
+            "Après un banquet dont aucun souvenir ne reste, les joueurs se "
+            "réveillent dans un manoir verrouillé. Trois clés — d'argent, "
+            "d'or et de fer — seules peuvent ouvrir la grande porte. Encore "
+            "faut-il les trouver : le manoir propose énigmes et mystères "
+            "à ceux qui veulent partir."
+        ),
+        objectives=(
+            "Trouver les trois clés (d'argent, d'or et de fer) cachées aux "
+            "trois extrémités du manoir et ouvrir la grande porte avant que "
+            "l'horloge ne sonne trois coups."
+        ),
+        mode=GameMode.PVE,
+        max_players=4,
+        roles=[
+            CharacterRoleSchema(
+                name="Bibliophile",
+                stats={
+                    "force": 8,
+                    "intelligence": 18,
+                    "charisme": 14,
+                    "courage": 12,
+                    "chance": 12,
+                },
+                description=(
+                    "Décrypte codes, langues anciennes et archives oubliées"
+                ),
+            ),
+            CharacterRoleSchema(
+                name="Horloger",
+                stats={
+                    "force": 10,
+                    "intelligence": 16,
+                    "charisme": 12,
+                    "courage": 10,
+                    "chance": 16,
+                },
+                description="Mécanismes, rouages et ressorts cachés",
+            ),
+            CharacterRoleSchema(
+                name="Medium",
+                stats={
+                    "force": 8,
+                    "intelligence": 12,
+                    "charisme": 18,
+                    "courage": 16,
+                    "chance": 14,
+                },
+                description=(
+                    "Entend ce que la maison et ses fantômes ont à dire"
+                ),
+            ),
+            CharacterRoleSchema(
+                name="Serrurière",
+                stats={
+                    "force": 16,
+                    "intelligence": 14,
+                    "charisme": 10,
+                    "courage": 14,
+                    "chance": 14,
+                },
+                description="Serrures, portes piégées et passages forcés",
+            ),
+        ],
+        context="""
+**Contexte connu des joueurs:**
+Le dernier souvenir : un banquet, un vin amer, un toast… Et maintenant,
+quatre inconnus se réveillent dans des chambres différentes d'un manoir, la
+tête vide, sans savoir comment ils y sont arrivés. Aucune sortie : les
+fenêtres sont murées de l'extérieur, la porte d'entrée scellée. Dans chaque
+chambre, une invitation sur carte noire, une seule ligne en lettres dorées :
+« La maison ne rend ses clés qu'à ceux qui savent penser. » La grande porte
+du manoir comporte trois serrures — argent, or, fer — et une plaque :
+« Trois clés, trois épreuves, une sortie. »
+
+**Ce que les joueurs ignorent (à découvrir via l'exploration) :**
+- Le manoir est une **boîte à énigmes** : construit il y a un siècle par un
+  ancêtre excentrique, « Le Collectionneur », pour éprouver ses invités… et
+  les garder.
+- Les trois clés sont cachées aux **trois ailes du manoir**, chacune gardée
+  par une **énigme** : la bibliothèque (un chiffre de livres et d'étoiles),
+  la tour de l'horloge (un mécanisme à reconstituer), les caves (un esprit
+  qui ne lâche pas son coffre).
+- La grande porte ne s'ouvre que lorsque **les trois clés sont tournées
+  ensemble** — en trouver une ne suffit pas ; la porte « sent » les autres.
+- L'horloge de la grande salle et les montres de poche trouvées dans les
+  poches des joueurs sont toutes arrêtées sur **11 h 47**. Le manoir semble
+  attendre une heure qui ne vient pas…
+- **Éléonore**, la fille du maître, morte il y a un siècle, hante l'aile
+  ouest : elle aimait les énigmes et aide ceux qui résolvent le secret de
+  sa chambre (son médaillon, sa boîte à musique…).
+- Le banquet n'est pas le hasard : chaque joueur a reçu **la même
+  invitation**, adressée « à celui qui a perdu sa mémoire ». L'un d'eux
+  n'est peut-être pas tout à fait honnête sur sa venue… (carte à jouer par
+  le MJ, avec mystère — jamais en accusation).
+
+**Éléments clés à découvrir :**
+- **Les chambres des joueurs** (aile ouest) : quatre chambres mitoyennes
+  autour d'un couloir unique. Sous chaque porte, un courant d'air ; la
+  serrure est à l'extérieur. Dans une commode : l'invitation, une montre
+  arrêtée sur 11 h 47. Le miroir de la salle de bain commune garde des
+  images… différentes de la pièce.
+- **Le grand hall** : la grande porte (trois serrures : argent, or, fer),
+  l'horloge arrêtée, une table de banquet dressée pour quatre — les assiettes
+  sont encore pleines, le vin encore versé. Le portrait du Collectionneur :
+  ses yeux suivent, et la nuit, sa bouche semble… sourire.
+- **La bibliothèque** (clé d'argent) : des milliers de livres, un globe
+  céleste, un plafond de rotonde peint d'une constellation. Sur le bureau,
+  une note ouverte : « Quand les sept lumières s'aligneront, lisez ce qui
+  manque. » Sept livres se détachent, des lettres manquantes sur leurs dos :
+  lus dans l'ordre de la constellation, ils forment un MOT — le code d'un
+  coffre-livre caché derrière le globe, qui contient la **clé d'argent**.
+- **La tour de l'horloge** (clé d'or) : une horloge géante sans aiguilles,
+  des roues dentées éparpillées sur l'établi, un astrolabe pointant vers le
+  zodiaque, une boîte à musique vidée de son cylindre. Trois roues (une à
+  douze dents, une à vingt, une à trente) doivent trouver leur essieu dans le
+  bon ordre — la suite est peinte sur l'établi, selon le zodiaque. Le
+  mécanisme remonté, l'horloge sonne **une fois** pour la première fois en un
+  siècle : un tiroir derrière le pendule s'ouvre sur la **clé d'or**, et la
+  boîte à musique se met à jouer toute seule.
+- **Les caves** (clé de fer) : des tonneaux, une chapelle scellée, une
+  niche à trois emplacements vides. Au fond, le fantôme de **Céleste**, la
+  servante morte ici il y a un siècle : sa main recouvre un coffre de fer,
+  et elle ne lâche pas. Elle ne le rend qu'à ceux qui **connaissent son
+  histoire** : trois objets éparpillés dans les caves (une étiquette de nom,
+  un bouton de nacre, une lettre froissée) doivent être replacés dans la
+  niche dans le bon ordre — l'histoire qu'ils racontent, le fantôme la
+  termine… et s'efface. Le coffre contient la **clé de fer**.
+- **L'étude** (chambre du Collectionneur) : une correspondance, un coffre
+  sans serrure, un gramophone qui joue une valse fausse. La vérité : le
+  Collectionneur n'est jamais sorti du manoir — « la maison garde ce qu'elle
+  collectionne ». Les mémoires des joueurs sont prisonnières quelque part
+  (au choix du MJ : elles reviennent en franchissant la porte, ou en
+  retournant à l'étude).
+
+**Ambiance à instaurer :**
+- **Bougies et brume** : la brume presse les fenêtres murées ; les bougies
+  brûlent sans couler ; la maison « respire » — les murs semblent se
+  dilater imperceptiblement.
+- **Sons** : un pendule qui ne balance pas mais dont on entend le tic-tac ;
+  une boîte à musique qui joue seule aux heures impaires ; des pas à
+  l'étage alors que les joueurs sont seuls.
+- **Les portraits** : les yeux suivent ; la nuit, la bouche du
+  Collectionneur semble sourire ; le portrait d'Éléonore a le visage
+  effacé… ou pas.
+- **Le temps** : les horloges affichent des heures différentes — sauf
+  celles arrêtées sur 11 h 47.
+
+**Objectif caché (pour le MJ) :**
+- Le Collectionneur collectionne « l'instant parfait » : celui de ses
+  invités quand ils comprennent qu'ils ne sortiront pas. Le manoir se
+  nourrit de cet instant… et lâche prise sur ceux qui résolvent ses trois
+  épreuves.
+- Éléonore peut devenir alliée : elle aimait les énigmes ; rendre son
+  médaillon ou remonter sa boîte à musique, et elle révèle un emplacement de
+  clé ou ouvre une porte scellée.
+- Le retournement de l'invitation : le MJ peut décider que l'un des
+  joueurs est l'expéditeur (pour oublier, fuir, collectionner ?) — ou que
+  la maison elle-même les a convoqués. Jouer le mystère, jamais
+  l'accusation.
+
+**Ton en tant que MJ :**
+- C'est une **aventure escape game** : le manoir est le personnage
+  principal. Décris chaque pièce avec **précision** — un escape game vit
+  par ses indices.
+- **Chaque énigme doit être résoluble par le raisonnement** à partir des
+  éléments décrits : donne des indices **précis** (un titre de livre, la
+  forme d'une roue, une date sur une lettre…). N'exige jamais de
+  connaissance extérieure au manoir.
+- **Ne donne jamais la solution d'emblée** : si les joueurs bloquent, la
+  maison « pousse » — le pendule s'incline vers un livre, une bougie
+  s'effondre devant une porte, Éléonore tape trois fois dans le plancher.
+  Renforce les indices, ne réponds pas.
+- Chaque clé trouvée est une **étape qui se sent** : une sonnette retentit
+  quelque part, un courant d'air, une serrure qui cède ailleurs dans le
+  manoir…
+- **L'horloge** : fais avancer le temps narratif à chaque tour (les bougies
+  baissent, la brume monte). Vers le troisième coup, la pression augmente :
+  la porte « respire », la maison résiste, le portrait du Collectionneur
+  cesse de feindre le sommeil.
+- Les énigmes se **jouent à la table** : les joueurs décrivent leurs
+  manipulations (« j'aligne les livres », « je place la roue sur le
+  troisième essieu ») — récompense le raisonnement ; réserve les jets de dé
+  aux actions risquées (mécanisme piégé, crypte qui s'éveille…).
+""",
+    )
+
+
 async def _seed_scenario(session: AsyncSession, data: ScenarioSchema) -> None:
     """Crée un scénario (avec ses rôles) s'il n'existe pas déjà (par nom).
 
@@ -337,3 +531,4 @@ async def init_scenarios():
     async with async_session() as session:  # type: ignore
         await _seed_scenario(session, _dinosaur_scenario())
         await _seed_scenario(session, _citadel_scenario())
+        await _seed_scenario(session, _mansion_scenario())

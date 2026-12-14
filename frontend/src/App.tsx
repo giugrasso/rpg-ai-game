@@ -442,7 +442,7 @@ function App() {
   // === Écran d'accueil : choix du scénario et du personnage ===
   if (!game) {
     return (
-      <Container className="mt-4 text-center">
+      <Container fluid className="app-shell mt-4 text-center">
         {/* Barre supérieure : sélecteur de langue (Chrome/Edge) + connexion
             (OIDC, affichée seulement si le backend a un fournisseur
             d'identité configuré). */}
@@ -485,7 +485,7 @@ function App() {
         </p>
 
         {error && (
-          <Alert variant="danger" className="text-start mx-auto" style={{ maxWidth: 560 }}>
+          <Alert variant="danger" className="text-start mx-auto" style={{ maxWidth: 720 }}>
             <Tr text={error} />
           </Alert>
         )}
@@ -495,10 +495,7 @@ function App() {
             compte (créées par des invités) — les parties des joueurs
             connectés lui restent invisibles. */}
         {games.length > 0 && (
-          <Card
-            className="card-glow text-start mx-auto p-3 mb-4"
-            style={{ maxWidth: 560 }}
-          >
+          <Card className="card-glow text-start p-3 mb-4">
             <h5 className="dnd-title mb-3">
               <Tr text="Resume a game" />
             </h5>
@@ -554,11 +551,11 @@ function App() {
         )}
 
         {scenarios.length === 0 ? (
-          <Alert variant="warning" className="text-start mx-auto" style={{ maxWidth: 560 }}>
+          <Alert variant="warning" className="text-start mx-auto" style={{ maxWidth: 720 }}>
             <Tr text="No scenario available. The backend creates them at startup (« Dinosaur Island », « The Citadel of Shadows »…): make sure the backend is running." />
           </Alert>
         ) : (
-          <Card className="card-glow text-start mx-auto p-3" style={{ maxWidth: 720 }}>
+          <Card className="card-glow text-start p-3">
             {/* Choix du scénario : une carte par scénario (nom, mode,
                 nombre maximum de joueurs, description, profils). */}
             <Form.Label className="mb-2">
@@ -568,7 +565,7 @@ function App() {
               {scenarios.map((s) => {
                 const active = s.id === selectedScenarioId
                 return (
-                  <Col key={s.id} xs={12} md={6}>
+                  <Col key={s.id} xs={12} md={6} xl={4}>
                     <Card
                       className={`scenario-card h-100${
                         active ? ' scenario-card-active' : ''
@@ -620,65 +617,72 @@ function App() {
             </div>
 
             {scenario && (
-              <>
-                <Form.Group className="mb-3" controlId="roleSelect">
-                  <Form.Label>
-                    <Tr text="Character" />
-                  </Form.Label>
-                  <Form.Select
-                    value={selectedRoleName}
-                    onChange={(e) => setSelectedRoleName(e.target.value)}
-                  >
-                    {scenario.roles.map((r) => (
-                      <option key={r.id} value={r.name}>
-                        <Tr text={r.name} />
-                      </option>
-                    ))}
-                  </Form.Select>
-                </Form.Group>
+              /* Écrans larges : deux colonnes — choix du personnage
+                 (gauche) et aperçu du personnage choisi (droite) — pour
+                 exploiter toute la largeur sans étirer les champs. */
+              <div className="row g-3">
+                <Col lg={6}>
+                  <Form.Group className="mb-3" controlId="roleSelect">
+                    <Form.Label>
+                      <Tr text="Character" />
+                    </Form.Label>
+                    <Form.Select
+                      value={selectedRoleName}
+                      onChange={(e) => setSelectedRoleName(e.target.value)}
+                    >
+                      {scenario.roles.map((r) => (
+                        <option key={r.id} value={r.name}>
+                          <Tr text={r.name} />
+                        </option>
+                      ))}
+                    </Form.Select>
+                  </Form.Group>
 
-                {/* Aperçu du personnage choisi : description et statistiques */}
-                {selectedRole && (
-                  <div className="stats-container text-start mb-3">
-                    <div className="d-flex justify-content-between align-items-baseline mb-1">
-                      <span className="stat-name">
-                        <Tr text="Chosen character" />
-                      </span>
-                      <span className="stat-value" style={{ fontSize: '1.05rem' }}>
-                        <Tr text={selectedRole.name} />
-                      </span>
-                    </div>
-                    {selectedRole.description && (
-                      <p className="role-preview-desc">
-                        <Tr text={selectedRole.description} />
-                      </p>
-                    )}
-                    {Object.entries(selectedRole.stats).map(([stat, value]) => (
-                      <div key={stat} className="stat-item">
+                  <Form.Group className="mb-0" controlId="playerName">
+                    <Form.Label>
+                      <Tr text="Player name" />
+                    </Form.Label>
+                    <Form.Control
+                      type="text"
+                      value={playerName}
+                      onChange={(e) => setPlayerName(e.target.value)}
+                      placeholder="Adventurer"
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col lg={6}>
+                  {/* Aperçu du personnage choisi : description et statistiques */}
+                  {selectedRole && (
+                    <div className="stats-container text-start">
+                      <div className="d-flex justify-content-between align-items-baseline mb-1">
                         <span className="stat-name">
-                          <Tr text={statLabel(stat)} />
+                          <Tr text="Chosen character" />
                         </span>
-                        <span className="stat-value">{value}</span>
+                        <span className="stat-value" style={{ fontSize: '1.05rem' }}>
+                          <Tr text={selectedRole.name} />
+                        </span>
                       </div>
-                    ))}
-                  </div>
-                )}
-
-                <Form.Group className="mb-3" controlId="playerName">
-                  <Form.Label>
-                    <Tr text="Player name" />
-                  </Form.Label>
-                  <Form.Control
-                    type="text"
-                    value={playerName}
-                    onChange={(e) => setPlayerName(e.target.value)}
-                    placeholder="Adventurer"
-                  />
-                </Form.Group>
-              </>
+                      {selectedRole.description && (
+                        <p className="role-preview-desc">
+                          <Tr text={selectedRole.description} />
+                        </p>
+                      )}
+                      {Object.entries(selectedRole.stats).map(([stat, value]) => (
+                        <div key={stat} className="stat-item">
+                          <span className="stat-name">
+                            <Tr text={statLabel(stat)} />
+                          </span>
+                          <span className="stat-value">{value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Col>
+              </div>
             )}
 
-            <div className="d-grid mt-2">
+            <div className="d-grid mt-3">
               <Button
                 variant="primary"
                 size="lg"
@@ -733,7 +737,7 @@ function App() {
   return (
     <>
       <Navbar bg="dark" variant="dark" expand="lg">
-        <Container>
+        <Container fluid className="app-shell">
           <Navbar.Brand>RPG AI Game</Navbar.Brand>
           <div className="ms-auto d-flex align-items-center gap-2">
             <Badge bg="secondary">
@@ -774,7 +778,7 @@ function App() {
         </Container>
       </Navbar>
 
-      <Container className="mt-4">
+      <Container fluid className="app-shell mt-4">
         {/* Progression vers l'objectif */}
         <div className="mb-4">
           <div className="d-flex justify-content-between mb-1">
@@ -811,7 +815,7 @@ function App() {
         )}
 
         <Row className="g-4">
-          <Col md={8}>
+          <Col md={8} xl={9}>
             <NarrationProvider text={narration}>
               <NarrationHoverZone>
                 <GameBoard game={game} history={history} narration={narration} />
@@ -952,7 +956,7 @@ function App() {
           </Col>
 
           {/* Stats des joueurs */}
-          <Col md={4}>
+          <Col md={4} xl={3}>
             {players.map((p) => (
               <div key={p.id} className={p.id === currentPlayer?.id ? '' : 'mt-3'}>
                 {p.id === currentPlayer?.id && (

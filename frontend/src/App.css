@@ -61,6 +61,17 @@ h2 {
   background: rgba(201, 168, 76, 0.35);
 }
 
+/* === Pleine largeur ===
+   Le `.container` de Bootstrap est borné à 1140/1320px : sur un écran
+   large, une bonne part de celui-ci resterait vide. L'« app shell »
+   (`.app-shell`, posé sur un Container fluid) exploite toute la largeur,
+   avec seulement des marges latérales fluides. */
+.app-shell {
+  width: 100%;
+  max-width: none;
+  padding-inline: clamp(1rem, 2.5vw, 2.5rem);
+}
+
 :focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
@@ -212,6 +223,14 @@ h2 {
   font-size: 1.08rem;
   line-height: 1.8;
   color: var(--text);
+}
+
+/* Écrans larges : la colonne de narration s'étire — un texte légèrement
+   plus grand limite la longueur des lignes. */
+@media (min-width: 1400px) {
+  .narration-text {
+    font-size: 1.16rem;
+  }
 }
 
 /* Paragraphes de la narration lus vocalement : un <p> par segment (découpe

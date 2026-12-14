@@ -5,6 +5,7 @@ import { splitIntoSegments } from '../hooks/useNarrationAudio'
 import { useTranslated } from '../i18n/useTranslation'
 import { Tr } from '../i18n/Tr'
 import { useNarration } from '../state/useNarration'
+import { repairMarkdownMarkers } from '../utils/markdown'
 import { Markdown } from './Markdown'
 import { NarrationPlayer } from './NarrationPlayer'
 
@@ -107,8 +108,12 @@ export function GameBoard({ game, history, narration }: GameBoardProps) {
  * mise en cache par texte.
  */
 function LogEntryRow({ entry }: { entry: HistoryEntry }) {
-  const excerpt = useTranslated((entry.result.narration ?? '').slice(0, 300))
-  const truncated = (entry.result.narration ?? '').length > 300
+  // Markdown brut tronqué avant traduction (le journal n'affiche qu'un
+  // extrait) ; les marqueurs éventuellement cassés par le traducteur sont
+  // resserres pour que markdown-it les réinterprète.
+  const source = entry.result.narration ?? ''
+  const excerpt = repairMarkdownMarkers(useTranslated(source.slice(0, 300)))
+  const truncated = source.length > 300
   return (
     <div className="mb-2 pb-2 border-bottom border-secondary">
       <div className="d-flex justify-content-between align-items-center">

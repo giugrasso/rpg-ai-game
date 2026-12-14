@@ -35,6 +35,7 @@ import {
   SessionInfo,
 } from './types/gameTypes'
 import { playWritingDone, primeAudio, useSfxMute } from './utils/sfx'
+import { repairMarkdownMarkers } from './utils/markdown'
 import './App.css'
 
 function errorMessage(err: unknown): string {
@@ -122,12 +123,17 @@ function App() {
     if (!lastNarration) return
     if (!translationSupported || language === SOURCE_LANGUAGE) return
     let active = true
+    // Le markdown traverse la traduction BRUT : l'affichage repassera par
+    // markdown-it, interprétation conservée traduit ou non. Le traducteur
+    // peut casser des marqueurs (espace inséré dans `*…*`) : on les resserre
+    // pour que markdown-it les réinterprète. La synthèse vocale, elle, passe
+    // par `renderPlainText` : la syntaxe n'est jamais énoncée.
     translate(lastNarration).then((result) => {
       if (active) {
         setNarrationTranslation({
           source: lastNarration,
           lang: language,
-          text: result,
+          text: repairMarkdownMarkers(result),
         })
       }
     })

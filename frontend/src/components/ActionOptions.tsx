@@ -3,6 +3,7 @@ import { Option, Player } from '../types/gameTypes'
 import { useTranslated } from '../i18n/useTranslation'
 import { Tr } from '../i18n/Tr'
 import { useNarration } from '../state/useNarration'
+import { repairMarkdownMarkers } from '../utils/markdown'
 import { Markdown } from './Markdown'
 
 interface ActionOptionsProps {
@@ -67,7 +68,10 @@ function OptionCard({
   // Lecture vocale au survol : chaque option énonce sa description traduite
   // (la narration principale reprend sa position une fois la souris revenue).
   const { hoverOption } = useNarration()
-  const description = useTranslated(option.description)
+  // Le markdown traverse la traduction brut (markdown-it l'interprétera à
+  // l'affichage) ; les marqueurs éventuellement cassés par le traducteur
+  // sont resserres. La voix passe par `renderPlainText` : jamais de syntaxe.
+  const description = repairMarkdownMarkers(useTranslated(option.description))
   const successTitle = useTranslated(
     'Progress gained toward the objective on success'
   )

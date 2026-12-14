@@ -213,6 +213,30 @@ function App() {
     setHistory(h)
   }, [])
 
+  // Filet de sécurité pour un timeout de passerelle (504) : le proxy a
+  // abandonné l'attente du backend, mais celui-ci poursuit l'écriture du
+  // récit et le termine quand même (le compteur de tours avance à la
+  // validation). On interroge l'état de la partie : si le tour a avancé,
+  // la narration est arrivée — inutile de recharger la page.
+  const waitForAiTurn = useCallback(
+    async (gameId: string, prevTurn: number) => {
+      for (let i = 0; i < 6; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 5000))
+        try {
+          const g = await GameApi.getGame(gameId)
+          if (g.actual_turn > prevTurn) {
+            await refreshGameState(gameId)
+            return true
+          }
+        } catch {
+          return false
+        }
+      }
+      return false
+    },
+    [refreshGameState]
+  )
+
   // Recharger la liste des parties rejouables (écran d'accueil), de la
   // plus récente à la plus ancienne.
   const loadGames = useCallback(async () => {
@@ -339,7 +363,17 @@ function App() {
       // Le récit est chargé : carillon doux annonçant qu'il est prêt.
       playWritingDone()
     } catch (err) {
-      setError("The game master could not play its turn: " + errorMessage(err))
+      // 504 (passerelle) : le backend a peut-être terminé le récit après
+      // l'abandon du proxy — on vérifie que le tour a bien avancé avant
+      // de déclarer l'échec.
+      if (
+        errorMessage(err).includes('504') &&
+        (await waitForAiTurn(game.id, game.actual_turn))
+      ) {
+        playWritingDone()
+      } else {
+        setError("The game master could not play its turn: " + errorMessage(err))
+      }
     } finally {
       setWriting(false)
       setBusy(false)
@@ -369,7 +403,17 @@ function App() {
       // Le récit est chargé : carillon doux annonçant qu'il est prêt.
       playWritingDone()
     } catch (err) {
-      setError('Turn failed: ' + errorMessage(err))
+      // 504 (passerelle) : le backend a peut-être terminé le récit après
+      // l'abandon du proxy — on vérifie que le tour a bien avancé avant
+      // de déclarer l'échec.
+      if (
+        errorMessage(err).includes('504') &&
+        (await waitForAiTurn(game.id, game.actual_turn))
+      ) {
+        playWritingDone()
+      } else {
+        setError('Turn failed: ' + errorMessage(err))
+      }
     } finally {
       setDice(null)
       setWriting(false)
